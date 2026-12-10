@@ -7,7 +7,7 @@ Authentication: None (no login or registration)
 
 1. Browse Service Provider Directory – Display all available repair service providers with their business name, contact information, location and estimated prices.
 
-2. Categorize Repair Services – Organize repair services into categories such as Electronics, Home Appliances, Bicycle, Furniture and General Maintenance.
+2. Categorize Repair Services – Organize repair services into categories such as Electronics and General Maintenance.
 
 3. Search Providers by Area – Allow customers to find repair service providers based on their city, area or location.
 
