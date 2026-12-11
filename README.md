@@ -1,5 +1,5 @@
 # CSE370_LabProject_G11
-Project: Local Repair & Maintenance Service Directory
+Project: MULTI-VENDOR REPAIR SERVICE WEB APP
 
 Technology: TailwindCSS, ReactJS, PHP, MySQL
 
