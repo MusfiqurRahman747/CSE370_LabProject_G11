@@ -1,7 +1,7 @@
 # CSE370_LabProject_G11
 Project: MULTI-VENDOR REPAIR SERVICE WEB APP
 
-Technology: TailwindCSS, ReactJS, PHP, MySQL
+Technology: TailwindCSS, ReactJS, Node.js, Express.js, MySQL
 
 Authentication: None (no login or registration)
 
@@ -25,13 +25,15 @@ Authentication: None (no login or registration)
 
 Database focus:
 
-Relational database design
+Relational database design (NO ORM)
 
 Primary and foreign keys
 
 One-to-many and many-to-many relationships
 
 SQL JOINs
+
+CRUD Operations 
 
 Subqueries
 
