@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #1f1f20;
+
+  --color-amber-50: #fff8e6;
+  --color-amber-100: #ffefc2;
+  --color-amber-200: #ffe08a;
+  --color-amber-300: #ffcc47;
+  --color-amber-400: #ffab00;
+  --color-amber-500: #e69a00;
+  --color-amber-600: #c27f00;
+  --color-amber-700: #9a6400;
+  --color-amber-800: #7a4f00;
+  --color-amber-900: #5c3b00;
+}
