@@ -5,11 +5,11 @@ Technology: TailwindCSS, ReactJS, Node.js, Express.js, MySQL
 
 Authentication: None (no login or registration)
 
-1. Browse Service Provider Directory – Display all available repair service providers with their business name, contact information, location and estimated prices.
+1. Display Service Provider Directory – Display all available repair service providers with their business name, contact information, location and estimated prices.
 
-2. Categorize Repair Services – Organize repair services into categories such as Electronics and General Maintenance.
+2. Categorize Repair Services – Organize repair services into categories such as Electronics and Home Maintenance etc.
 
-3. Search Providers by Area – Allow customers to find repair service providers based on their city, area or location.
+3. Search Providers by Area, Name, category – Allow customers to find repair service providers.
 
 4. Filter Providers by Service Type and Price – Filter providers based on repair category, specific service and estimated price range.
 
