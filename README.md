@@ -1,7 +1,7 @@
 # CSE370_LabProject_G11
 Project: MULTI-VENDOR REPAIR SERVICE WEB APP
 
-Technology: TailwindCSS, ReactJS, PHP, MySQL
+Technology: TailwindCSS, ReactJS, Express, MySQL
 
 ## Final 9 Features
 
