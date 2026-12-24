@@ -1,14 +1,21 @@
 import { Link } from "react-router-dom";
+import { button } from "../lib/ui";
 
 export default function NotFound() {
   return (
-    <div className="py-16 text-center">
-      <img src="/bee.png" alt="" className="mx-auto h-40 w-40 rounded-full object-cover opacity-90" />
-      <h1 className="mt-4 text-4xl font-black">Page not found</h1>
-      <p className="mt-2 text-ink/60">Looks like this bee flew to the wrong place.</p>
-      <Link to="/" className="mt-6 inline-block rounded-xl bg-amber-400 px-6 py-3 font-bold hover:bg-amber-500">
-        Go home
-      </Link>
+    <div className="relative overflow-hidden rounded-[2rem] bg-amber-400 px-6 py-20 text-center">
+      <div className="comb-mask [--comb:rgb(28_25_19/0.08)]" />
+      <div className="relative">
+        <img src="/bee.png" alt="" className="mx-auto h-32 w-auto" />
+        <h1 className="mt-6 text-5xl font-extrabold">Page not found</h1>
+        <p className="mx-auto mt-3 max-w-md text-lg text-ink/70">
+          This page doesn’t exist or has moved. Start again from the home page or browse repair services.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link to="/" className={button("primary", "lg")}>Go to the home page</Link>
+          <Link to="/services" className={button("secondary", "lg")}>Browse services</Link>
+        </div>
+      </div>
     </div>
   );
 }

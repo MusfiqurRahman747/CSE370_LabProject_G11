@@ -20,7 +20,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />
         <Route path="/services" element={<Services />} />
-        <Route path="/services/:name" element={<ServiceProviders />} />
+        <Route path="/services/:serviceId" element={<ServiceProviders />} />
         <Route path="/providers" element={<Providers />} />
         <Route path="/become-provider" element={<BecomeProvider />} />
         <Route path="/testimonials" element={<Testimonials />} />
@@ -31,7 +31,6 @@ export default function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
 
-     
       <Route path="/admin" element={<Admin />} />
     </Routes>
   );

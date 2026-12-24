@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { listApprovedProviders, createProviderApplication } from "../queries/providers.js";
+import { listApprovedProviders, listAreas, createProviderApplication } from "../queries/providers.js";
 
 const router = Router();
 
@@ -20,8 +20,29 @@ const applySchema = z.object({
     .refine((o) => new Set(o.map((x) => x.service_id)).size === o.length, "Duplicate service"),
 });
 
-router.get("/", async (_req, res) => {
-  res.json(await listApprovedProviders());
+const optionalId = z.coerce.number().int().positive().optional();
+const optionalPrice = z.coerce.number().min(0).optional();
+const optionalText = z.string().trim().max(100).optional().transform((v) => v || undefined);
+
+const filterSchema = z.object({
+  q: optionalText,
+  city: optionalText,
+  area: optionalText,
+  category_id: optionalId,
+  service_id: optionalId,
+  min_price: optionalPrice,
+  max_price: optionalPrice,
+  sort: z.enum(["name", "price", "rating"]).optional(),
+});
+
+router.get("/", async (req, res) => {
+  const parsed = filterSchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid filters" });
+  res.json(await listApprovedProviders(parsed.data));
+});
+
+router.get("/areas", async (_req, res) => {
+  res.json(await listAreas());
 });
 
 router.post("/apply", async (req, res) => {

@@ -1,20 +1,27 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { createSupportRequest, getByTracking } from "../queries/support.js";
 
 const router = Router();
 
+const phone = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9][0-9\s-]{5,19}$/, "Enter a valid phone number");
+const optionalText = (max) => z.string().trim().max(max).optional().or(z.literal(""));
+
 const requestSchema = z.object({
-  name: z.string().min(2),
-  phone: z.string().min(6),
-  email: z.string().email(),
-  home_address: z.string().min(5),
-  area_name: z.string().optional(),
-  city: z.string().optional(),
-  provider_id: z.number().int(),
-  service_id: z.number().int(),
-  support_type: z.string().optional(),
-  problem_description: z.string().min(5),
+  name: z.string().trim().min(2, "Enter your name").max(100),
+  phone,
+  email: z.string().trim().email("Enter a valid email address").max(150).optional().or(z.literal("")),
+  home_address: optionalText(255),
+  area_name: optionalText(100),
+  city: optionalText(100),
+  provider_id: z.number().int().positive(),
+  service_id: z.number().int().positive(),
+  support_type: optionalText(50),
+  problem_description: z.string().trim().min(10, "Describe the problem in at least 10 characters").max(2000),
   pickup_mode: z.enum(["self_dropoff", "provider_pickup"]),
   delivery_mode: z.enum(["self_pickup", "home_delivery"]),
 });
@@ -27,9 +34,26 @@ router.post("/", async (req, res) => {
   res.status(201).json(await createSupportRequest(parsed.data));
 });
 
-router.get("/track/:trackingId", async (req, res) => {
-  const data = await getByTracking(req.params.trackingId);
-  if (!data) return res.status(404).json({ error: "Tracking ID not found" });
+const trackLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  message: { error: "Too many attempts. Try again in 15 minutes." },
+});
+
+const trackSchema = z.object({
+  tracking_id: z.string().trim().toUpperCase().min(4).max(30),
+  phone,
+});
+
+router.post("/track", trackLimit, async (req, res) => {
+  const parsed = trackSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ errors: parsed.error.flatten().fieldErrors });
+  }
+  const data = await getByTracking(parsed.data.tracking_id, parsed.data.phone);
+  if (!data) {
+    return res.status(404).json({ error: "No inquiry matches this reference number and phone number" });
+  }
   res.json(data);
 });
 

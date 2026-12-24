@@ -1,6 +1,5 @@
 const ADMIN_STORAGE_KEY = "fixbee_admin_code";
 
-// The admin code
 export const adminSession = {
   get: () => sessionStorage.getItem(ADMIN_STORAGE_KEY) ?? "",
   set: (code) => sessionStorage.setItem(ADMIN_STORAGE_KEY, code),

@@ -5,16 +5,23 @@ import Navbar from "./Navbar";
 
 export default function Layout() {
   const { pathname } = useLocation();
+  const fullBleed = pathname === "/" || pathname === "/about";
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-amber-50 text-ink">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-paper text-ink">
       <Navbar />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:py-12">
-        <Outlet />
+      <main className="flex-1">
+        {fullBleed ? (
+          <Outlet />
+        ) : (
+          <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-12">
+            <Outlet />
+          </div>
+        )}
       </main>
       <Footer />
     </div>

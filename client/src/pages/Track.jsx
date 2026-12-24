@@ -1,261 +1,247 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { FiCheck, FiCheckCircle, FiClock, FiPhone, FiSearch, FiThumbsUp, FiTool, FiXCircle } from "react-icons/fi";
 import StatusBadge from "../components/StatusBadge";
 import { api } from "../lib/api";
+import { Field, HexIcon, Notice } from "../components/ui";
+import { button, formatPrice, inputClass, statusLabel, textLink } from "../lib/ui";
 
-/*
-  Progress steps shown under the status.
-  `match` holds the status values your API returns for each step (lowercase).
-  Adjust these to your real statuses. If the current status matches none,
-  the progress bar is simply hidden.
-*/
-const STAGES = [
-  { label: "Received", match: ["pending", "received", "submitted", "new"] },
-  { label: "Accepted", match: ["accepted", "confirmed", "approved"] },
-  { label: "In repair", match: ["in_progress", "in progress", "repairing", "diagnosing", "processing"] },
-  { label: "Ready", match: ["ready", "ready_for_pickup", "completed", "done", "delivered"] },
+const STEPS = ["pending", "accepted", "in_progress", "completed"];
+
+const STEP_TEXT = {
+  pending: "Waiting for the shop to accept",
+  accepted: "The shop accepted your inquiry",
+  in_progress: "The repair is being worked on",
+  completed: "The repair is finished",
+};
+
+const GUIDE = [
+  { status: "pending", icon: FiClock, text: "Sent to the shop. It hasn’t replied yet." },
+  { status: "accepted", icon: FiThumbsUp, text: "The shop will take the job." },
+  { status: "in_progress", icon: FiTool, text: "The repair is being worked on." },
+  { status: "completed", icon: FiCheckCircle, text: "Done and ready to collect or deliver." },
+  { status: "rejected", icon: FiXCircle, text: "The shop can’t take it. The reason is shown." },
 ];
 
-function stageIndex(status) {
-  const value = String(status ?? "").trim().toLowerCase();
-  return STAGES.findIndex((stage) => stage.match.includes(value));
-}
+const formatDate = (value) =>
+  new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-const notFoundMessage = "We couldn’t find a request with that tracking ID. Check it and try again.";
-const failedMessage = "We couldn’t check the status right now. Please try again in a moment.";
-
-export default function Track() {
-  const { trackingId: routeTrackingId } = useParams();
-  return <TrackLookup key={routeTrackingId ?? "manual"} initialTrackingId={routeTrackingId ?? ""} />;
+function Progress({ status }) {
+  if (status === "rejected") {
+    return (
+      <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        The shop could not take this repair. You can send an inquiry to another shop that offers the same service.
+      </p>
+    );
+  }
+  const current = STEPS.indexOf(status);
+  return (
+    <ol className="grid grid-cols-4" aria-label="Repair progress">
+      {STEPS.map((step, i) => {
+        const reached = i <= current;
+        const done = i < current || (i === current && step === "completed");
+        return (
+          <li key={step} className="relative flex flex-col items-center text-center">
+            {i > 0 && (
+              <span
+                className={`absolute right-1/2 top-[18px] h-1 w-full -translate-y-1/2 ${i <= current ? "bg-amber-400" : "bg-line"}`}
+                aria-hidden="true"
+              />
+            )}
+            <span
+              className={`hex relative flex h-10 w-9 items-center justify-center font-display text-sm font-bold ${
+                reached ? "bg-amber-400 text-ink" : "bg-paper text-ink/35"
+              }`}
+              aria-hidden="true"
+            >
+              {done ? <FiCheck size={16} /> : i + 1}
+            </span>
+            <span className={`mt-2.5 text-xs sm:text-sm ${reached ? "font-semibold text-ink" : "text-ink/45"}`}>
+              {statusLabel(step)}
+            </span>
+            {i === current && <span className="sr-only">(current step)</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 function Detail({ label, children }) {
   return (
     <div>
       <dt className="text-sm text-ink/50">{label}</dt>
-      <dd className="mt-1 font-semibold text-ink">{children}</dd>
+      <dd className="mt-1 font-semibold">{children}</dd>
     </div>
   );
 }
 
-function Progress({ status }) {
-  const current = stageIndex(status);
-  if (current === -1) return null;
-
+function Result({ r }) {
   return (
-    <div className="mt-8">
-      <div className="relative">
-        <div className="absolute left-0 right-0 top-[9px] h-0.5 rounded-full bg-ink/10" aria-hidden="true" />
-        <div
-          className="absolute left-0 top-[9px] h-0.5 rounded-full bg-amber-400 transition-all duration-700 ease-out"
-          style={{ width: `${(current / (STAGES.length - 1)) * 100}%` }}
-          aria-hidden="true"
-        />
-        <ol className="relative flex justify-between">
-          {STAGES.map((stage, i) => {
-            const done = i < current;
-            const active = i === current;
-            return (
-              <li
-                key={stage.label}
-                className={`flex flex-col ${
-                  i === 0 ? "items-start" : i === STAGES.length - 1 ? "items-end" : "items-center"
-                }`}
-              >
-                <span
-                  className={`h-5 w-5 rounded-full ring-4 ring-white transition ${
-                    active
-                      ? "bg-amber-400 shadow-[0_0_0_6px_rgba(251,191,36,0.25)]"
-                      : done
-                      ? "bg-ink"
-                      : "bg-ink/15"
-                  }`}
-                />
-                <span
-                  className={`mt-3 text-xs font-semibold sm:text-sm ${
-                    done || active ? "text-ink" : "text-ink/40"
-                  }`}
-                >
-                  {stage.label}
-                </span>
-                {active && <span className="sr-only">(current step)</span>}
-              </li>
-            );
-          })}
+    <section className="rounded-3xl border border-ink/5 bg-white shadow-card" aria-live="polite">
+      <div className="border-b border-line p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="inline-flex rounded-full bg-paper px-3 py-1 font-mono text-sm tracking-wide text-ink/70">{r.tracking_id}</p>
+            <h2 className="mt-3 text-2xl font-bold">{r.service_name} at {r.business_name}</h2>
+            <p className="mt-1 text-sm text-ink/60">{STEP_TEXT[r.current_status] ?? statusLabel(r.current_status)}</p>
+          </div>
+          <StatusBadge status={r.current_status} />
+        </div>
+        <div className="mt-8"><Progress status={r.current_status} /></div>
+      </div>
+
+      <dl className="grid gap-5 border-b border-line p-5 sm:grid-cols-3 sm:p-6">
+        <Detail label="Estimated price"><span className="font-display text-xl tabular-nums">{formatPrice(r.price)}</span></Detail>
+        <Detail label="Drop-off">{r.pickup_mode === "provider_pickup" ? "Shop picks it up" : "You drop it off"}</Detail>
+        <Detail label="Return">{r.delivery_mode === "home_delivery" ? "Home delivery" : "You collect it"}</Detail>
+        <div className="sm:col-span-3">
+          <dt className="text-sm text-ink/50">Problem</dt>
+          <dd className="mt-0.5 leading-7 text-ink/80">{r.problem_description}</dd>
+        </div>
+      </dl>
+
+      <div className="p-5 sm:p-6">
+        <h3 className="text-lg font-bold">Status history</h3>
+        <ol className="mt-4">
+          {[...r.history].reverse().map((h, i, list) => (
+            <li key={`${h.changed_at}-${i}`} className="relative flex gap-4 pb-5 last:pb-0">
+              {i < list.length - 1 && <span className="absolute left-[11px] top-7 h-[calc(100%-1.25rem)] w-0.5 bg-amber-100" aria-hidden="true" />}
+              <span className={`hex relative mt-0.5 h-6 w-[22px] shrink-0 ${i === 0 ? "bg-amber-400" : "bg-amber-100"}`} aria-hidden="true" />
+              <div>
+                <p className="text-sm font-medium">
+                  {h.old_status ? `${statusLabel(h.old_status)} to ${statusLabel(h.new_status)}` : statusLabel(h.new_status)}
+                </p>
+                {h.remarks && <p className="text-sm text-ink/70">{h.remarks}</p>}
+                <p className="text-sm text-ink/50">
+                  <time dateTime={h.changed_at}>{formatDate(h.changed_at)}</time>
+                </p>
+              </div>
+            </li>
+          ))}
         </ol>
       </div>
-    </div>
+
+      {r.provider_phone && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-3xl border-t border-line bg-paper/60 px-5 py-4 text-sm sm:px-6">
+          <span className="text-ink/60">Questions about the repair? Call the shop.</span>
+          <a href={`tel:${r.provider_phone}`} className="inline-flex items-center gap-2 font-semibold hover:underline">
+            <FiPhone size={14} aria-hidden="true" />
+            {r.provider_phone}
+          </a>
+        </div>
+      )}
+    </section>
   );
 }
 
-function TrackLookup({ initialTrackingId }) {
-  const [trackingId, setTrackingId] = useState(initialTrackingId);
-  const [request, setRequest] = useState(null);
-  const [loading, setLoading] = useState(Boolean(initialTrackingId));
+export default function Track() {
+  const { trackingId } = useParams();
+  return <TrackLookup key={trackingId ?? "manual"} initialReference={trackingId ?? ""} />;
+}
+
+function TrackLookup({ initialReference }) {
+  const [reference, setReference] = useState(initialReference);
+  const [phone, setPhone] = useState("");
+  const [result, setResult] = useState(null);
+  const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (!initialTrackingId) return undefined;
-    let active = true;
-    api(`/support/track/${encodeURIComponent(initialTrackingId)}`)
-      .then((result) => {
-        if (active) setRequest(result);
-      })
-      .catch((err) => {
-        if (active) setError(err.status === 404 ? notFoundMessage : failedMessage);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [initialTrackingId]);
-
-  async function lookup(id) {
-    const value = id.trim();
-    if (!value) {
-      setError("Enter your tracking ID to check the status.");
-      setRequest(null);
-      return;
-    }
+  async function onSubmit(event) {
+    event.preventDefault();
+    const fieldErrors = {};
+    if (!reference.trim()) fieldErrors.tracking_id = ["Enter your reference number"];
+    if (!phone.trim()) fieldErrors.phone = ["Enter the phone number you used"];
+    setErrors(fieldErrors);
+    setError("");
+    if (Object.keys(fieldErrors).length) return;
 
     setLoading(true);
-    setError("");
-    setRequest(null);
+    setResult(null);
     try {
-      const result = await api(`/support/track/${encodeURIComponent(value)}`);
-      setRequest(result);
+      setResult(
+        await api("/support/track", {
+          method: "POST",
+          body: JSON.stringify({ tracking_id: reference.trim(), phone: phone.trim() }),
+        }),
+      );
     } catch (err) {
-      setError(err.status === 404 ? notFoundMessage : failedMessage);
+      if (err.details) setErrors(err.details);
+      else if (err.status === 404) setError("No inquiry matches this reference and phone number. Check both and try again.");
+      else if (err.status === 429) setError(err.message);
+      else setError("The status could not be checked. Check that the server is running, then try again.");
     } finally {
       setLoading(false);
     }
   }
 
-  function onSubmit(event) {
-    event.preventDefault();
-    lookup(trackingId);
-  }
-
   return (
-    <div className="mx-auto max-w-2xl pb-10 pt-2">
-      {/* Header */}
-      <div className="text-center">
-        <h1 className="text-4xl font-black tracking-[-0.02em] text-ink sm:text-5xl">
-          Track your repair
-        </h1>
-        <p className="mx-auto mt-3 max-w-md text-lg leading-8 text-ink/60">
-          Enter the tracking ID you got after sending your repair request.
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl">
+      <section className="relative overflow-hidden rounded-[2rem] bg-hive px-5 py-10 text-white sm:px-10 sm:py-12">
+        <div className="absolute inset-0 bg-[radial-gradient(45%_80%_at_85%_0%,rgb(255_176_0/0.25),transparent_70%)]" aria-hidden="true" />
+        <div className="absolute inset-0 [mask-image:linear-gradient(to_left,black,transparent_70%)]" aria-hidden="true">
+          <div className="comb-mask [--comb:rgb(255_176_0/0.12)]" />
+        </div>
+        <div className="relative">
+          <h1 className="text-4xl font-bold leading-[1.05] sm:text-5xl">Track your inquiry</h1>
+          <p className="mt-3 max-w-xl text-lg text-white/65">
+            Enter the reference number you got after sending your inquiry, and the phone number you used.
+          </p>
 
-      {/* Search */}
-      <form
-        onSubmit={onSubmit}
-        className="mt-8 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-lg shadow-ink/5 ring-1 ring-ink/10 transition focus-within:ring-2 focus-within:ring-amber-400 sm:flex-row"
-      >
-        <label htmlFor="tracking-id" className="sr-only">
-          Tracking ID
-        </label>
-        <input
-          id="tracking-id"
-          value={trackingId}
-          onChange={(event) => setTrackingId(event.target.value)}
-          placeholder="e.g. FB-123456"
-          autoComplete="off"
-          spellCheck="false"
-          className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono text-base tracking-wide text-ink outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-ink/35"
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-xl bg-ink px-6 py-3 font-bold text-white transition hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {loading ? "Checking…" : "Check status"}
-        </button>
-      </form>
+          <form
+            onSubmit={onSubmit}
+            noValidate
+            className="mt-8 grid gap-4 rounded-3xl bg-white p-5 text-ink shadow-float sm:grid-cols-[1fr_1fr_auto] sm:items-start sm:p-6"
+          >
+            <Field label="Reference number" error={errors.tracking_id}>
+              <input
+                value={reference}
+                onChange={(e) => setReference(e.target.value.toUpperCase())}
+                placeholder="FB-XXXXXXXX"
+                autoComplete="off"
+                spellCheck="false"
+                className={`${inputClass} font-mono tracking-wide placeholder:font-sans placeholder:tracking-normal`}
+              />
+            </Field>
+            <Field label="Phone number" error={errors.phone}>
+              <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" autoComplete="tel" className={inputClass} />
+            </Field>
+            <button type="submit" disabled={loading} className={`${button("honey", "md")} sm:mt-[26px]`}>
+              <FiSearch size={16} aria-hidden="true" />
+              {loading ? "Checking…" : "Check status"}
+            </button>
+          </form>
+        </div>
+      </section>
 
-      {/* Error */}
       {error && (
-        <p
-          role="alert"
-          className="mt-4 rounded-xl bg-red-50 px-5 py-4 text-sm font-semibold text-red-700 ring-1 ring-red-100"
-        >
-          {error}
-        </p>
-      )}
-
-      {/* Loading skeleton */}
-      {loading && (
-        <div className="mt-6 animate-pulse rounded-3xl bg-white p-8 ring-1 ring-ink/10" aria-hidden="true">
-          <div className="h-4 w-24 rounded bg-ink/10" />
-          <div className="mt-3 h-6 w-40 rounded bg-ink/10" />
-          <div className="mt-8 h-2 w-full rounded bg-ink/10" />
-          <div className="mt-8 grid grid-cols-2 gap-4">
-            <div className="h-10 rounded bg-ink/5" />
-            <div className="h-10 rounded bg-ink/5" />
-          </div>
+        <div className="mt-6">
+          <Notice tone="error" title={error} />
         </div>
       )}
 
-      {/* Result */}
-      {request && !loading && (
-        <section
-          className="mt-6 overflow-hidden rounded-3xl bg-white shadow-xl shadow-ink/5 ring-1 ring-ink/10"
-          aria-live="polite"
-        >
-          <div className="p-6 sm:p-8">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-sm text-ink/50">Tracking ID</p>
-                <p className="mt-1 font-mono text-xl font-bold tracking-wide text-ink">
-                  {request.tracking_id ?? trackingId}
-                </p>
-              </div>
-              <StatusBadge status={request.current_status} />
-            </div>
+      {result && <div className="mt-8"><Result r={result} /></div>}
 
-            <Progress status={request.current_status} />
-          </div>
-
-          {(request.service_name || request.business_name || request.created_at) && (
-            <dl className="grid gap-5 border-t border-ink/5 bg-stone-50/70 px-6 py-6 sm:grid-cols-3 sm:px-8">
-              {request.service_name && <Detail label="Service">{request.service_name}</Detail>}
-              {request.business_name && <Detail label="Provider">{request.business_name}</Detail>}
-              {request.created_at && (
-                <Detail label="Submitted">
-                  {new Date(request.created_at).toLocaleString(undefined, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </Detail>
-              )}
-            </dl>
-          )}
-
-          {request.problem_description && (
-            <div className="border-t border-ink/5 px-6 py-6 sm:px-8">
-              <p className="text-sm text-ink/50">Your issue</p>
-              <p className="mt-2 leading-7 text-ink/80">{request.problem_description}</p>
-            </div>
-          )}
-        </section>
+      {!result && (
+        <>
+          <section className="mt-12" aria-labelledby="statuses-title">
+            <h2 id="statuses-title" className="text-2xl font-bold">What each status means</h2>
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {GUIDE.map((g) => (
+                <li key={g.status} className="rounded-3xl border border-ink/5 bg-white p-5 shadow-card">
+                  <HexIcon icon={g.icon} tone={g.status === "rejected" ? "soft" : g.status === "completed" ? "honey" : "dark"} size="sm" />
+                  <p className="mt-4 font-semibold">{statusLabel(g.status)}</p>
+                  <p className="mt-1 text-sm leading-6 text-ink/60">{g.text}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <p className="mt-8 text-sm text-ink/60">
+            Lost your reference number? <Link to="/contact" className={textLink}>Contact support</Link> with your phone number and we’ll look it up.
+          </p>
+        </>
       )}
-
-      {/* Help */}
-      <div className="mt-8 flex flex-col items-center justify-between gap-3 rounded-2xl bg-amber-50 px-6 py-5 text-center ring-1 ring-amber-100 sm:flex-row sm:text-left">
-        <div>
-          <p className="font-bold text-ink">Lost your tracking ID or have a question?</p>
-          <p className="text-sm text-ink/60">Our team can look it up for you.</p>
-        </div>
-        <Link
-          to="/contact"
-          className="shrink-0 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-ink ring-1 ring-ink/10 transition hover:ring-amber-300"
-        >
-          Contact support
-        </Link>
-      </div>
     </div>
   );
 }

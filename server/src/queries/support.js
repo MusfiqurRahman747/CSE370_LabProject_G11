@@ -8,24 +8,31 @@ export async function createSupportRequest(d) {
     await conn.beginTransaction();
     transactionStarted = true;
 
-    const [existingUsers] = await conn.execute(
-      "SELECT user_id FROM users WHERE email = ?",
-      [d.email]
-    );
-    let customerId = existingUsers[0]?.user_id;
-
+    let customerId;
+    if (d.email) {
+      const [byEmail] = await conn.execute("SELECT user_id FROM users WHERE email = ?", [d.email]);
+      customerId = byEmail[0]?.user_id;
+    }
+    if (!customerId) {
+      const [byPhone] = await conn.execute(
+        `SELECT u.user_id FROM users u JOIN customers c ON c.user_id = u.user_id
+          WHERE u.phone = ? ORDER BY u.user_id LIMIT 1`,
+        [d.phone]
+      );
+      customerId = byPhone[0]?.user_id;
+    }
     if (!customerId) {
       const [user] = await conn.execute(
         "INSERT INTO users (name, phone, email, area_name, city) VALUES (?, ?, ?, ?, ?)",
-        [d.name, d.phone, d.email, d.area_name || null, d.city || null]
+        [d.name, d.phone, d.email || null, d.area_name || null, d.city || null]
       );
       customerId = user.insertId;
     }
 
     await conn.execute(
       `INSERT INTO customers (user_id, home_address) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE home_address = VALUES(home_address)`,
-      [customerId, d.home_address]
+       ON DUPLICATE KEY UPDATE home_address = COALESCE(VALUES(home_address), home_address)`,
+      [customerId, d.home_address || null]
     );
 
     const [offers] = await conn.execute(
@@ -42,7 +49,7 @@ export async function createSupportRequest(d) {
       throw error;
     }
 
-    const trackingId = `FB-${randomBytes(8).toString("hex").toUpperCase()}`;
+    const trackingId = await newReference(conn);
     const [request] = await conn.execute(
       `INSERT INTO customer_support
          (tracking_id, customer_id, provider_id, service_id, support_type,
@@ -75,18 +82,38 @@ export async function createSupportRequest(d) {
   }
 }
 
-export async function getByTracking(trackingId) {
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+async function newReference(conn) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = [...randomBytes(8)].map((b) => ALPHABET[b % ALPHABET.length]).join("");
+    const reference = `FB-${code}`;
+    const [taken] = await conn.execute(
+      "SELECT 1 FROM customer_support WHERE tracking_id = ?",
+      [reference]
+    );
+    if (!taken.length) return reference;
+  }
+  throw new Error("Could not generate a unique reference number");
+}
+
+export async function getByTracking(trackingId, phone) {
+  const digits = String(phone).replace(/\D/g, "");
   const [rows] = await pool.execute(
     `SELECT cs.support_id, cs.tracking_id, cs.current_status, cs.support_type,
             cs.problem_description, cs.created_at, cs.pickup_mode, cs.delivery_mode,
-            u.name AS customer_name, u.phone AS customer_phone,
-            s.service_name, p.business_name
+            u.name AS customer_name, s.service_name, c.category_name AS category,
+            p.business_name, pu.phone AS provider_phone, o.price
        FROM customer_support cs
-       JOIN users u ON u.user_id = cs.customer_id
-       JOIN services s ON s.service_id = cs.service_id
-       JOIN providers p ON p.user_id = cs.provider_id
-      WHERE cs.tracking_id = ?`,
-    [trackingId]
+       JOIN users u       ON u.user_id = cs.customer_id
+       JOIN services s    ON s.service_id = cs.service_id
+       JOIN categories c  ON c.category_id = s.category_id
+       JOIN providers p   ON p.user_id = cs.provider_id
+       JOIN users pu      ON pu.user_id = p.user_id
+       LEFT JOIN offers o ON o.provider_id = cs.provider_id AND o.service_id = cs.service_id
+      WHERE cs.tracking_id = ?
+        AND RIGHT(REGEXP_REPLACE(u.phone, '[^0-9]', ''), 10) = RIGHT(?, 10)`,
+    [trackingId, digits]
   );
   if (!rows[0]) return null;
 
@@ -99,6 +126,14 @@ export async function getByTracking(trackingId) {
   );
   return { ...rows[0], history };
 }
+
+export const NEXT_STATUS = {
+  pending: ["accepted", "rejected"],
+  accepted: ["in_progress", "rejected"],
+  in_progress: ["completed", "rejected"],
+  completed: [],
+  rejected: [],
+};
 
 export async function changeStatus(supportId, status, remarks) {
   const conn = await pool.getConnection();
@@ -117,6 +152,16 @@ export async function changeStatus(supportId, status, remarks) {
     }
 
     const oldStatus = rows[0].current_status;
+    if (!NEXT_STATUS[oldStatus]?.includes(status)) {
+      const allowed = NEXT_STATUS[oldStatus] ?? [];
+      const error = new Error(
+        allowed.length
+          ? `A ${oldStatus.replace("_", " ")} inquiry can only move to: ${allowed.join(", ").replaceAll("_", " ")}.`
+          : `This inquiry is ${oldStatus} and can no longer change.`
+      );
+      error.status = 409;
+      throw error;
+    }
     const [[sequence]] = await conn.execute(
       "SELECT COALESCE(MAX(seq_no), 0) + 1 AS next_seq FROM status_history WHERE support_id = ?",
       [supportId]

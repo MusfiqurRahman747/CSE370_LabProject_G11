@@ -1,13 +1,11 @@
 USE fixbee;
 
--- 1) Providers must be verified by the admin before they are listed
 ALTER TABLE providers
   ADD COLUMN verification_status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
   ADD COLUMN applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
 UPDATE providers SET verification_status = 'approved';
 
--- Normalize legacy sample categories and add examples for each directory category.
 UPDATE services
    SET category = CASE
      WHEN category IN ('Mobile', 'Computer') THEN 'Electronics'
@@ -20,7 +18,6 @@ INSERT INTO services (service_name, category, product_type, description) VALUES
 ('Furniture Repair', 'Furniture', 'Furniture', 'Repair and restoration of household furniture'),
 ('General Maintenance', 'General Maintenance', 'Home', 'General household repair and maintenance');
 
--- 2) Contact form messages
 CREATE TABLE contact_messages (
   message_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name       VARCHAR(100) NOT NULL,
@@ -30,7 +27,6 @@ CREATE TABLE contact_messages (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3) Sample data (ids start at 101 so they never clash with your own test data)
 INSERT INTO users (user_id, name, phone, email, area_name, city) VALUES
 (101, 'CoolAir Solutions',   '01711000101', 'coolair@fixbee.test',  'Area Three', 'Dhaka'),
 (102, 'TechFix Hub',         '01711000102', 'techfix@fixbee.test',  'Area One',   'Dhaka'),

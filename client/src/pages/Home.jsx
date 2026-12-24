@@ -1,41 +1,30 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import ServiceCard from "../components/ServiceCard";
+import { Link, useNavigate } from "react-router-dom";
+import { FiArrowRight, FiArrowUpRight, FiCheck, FiSearch } from "react-icons/fi";
+import Stars from "../components/Stars";
 import TestimonialsSection from "../components/TestimonialsSection";
+import ServiceCard from "../components/ServiceCard";
+import { HexIcon } from "../components/ui";
 import { api } from "../lib/api";
+import { categoryIcon } from "../lib/categoryIcons";
+import { button, formatPrice, textLink } from "../lib/ui";
 
-// The real lifecycle of a repair, shown as a tracking line
 const stages = [
-  {
-    title: "Choose a service",
-    description: "Pick what needs fixing, from phones to fridges.",
-  },
-  {
-    title: "Pick a provider",
-    description: "Compare nearby repair shops and their starting prices.",
-  },
-  {
-    title: "Drop it off",
-    description: "Send your request and get a tracking ID straight away.",
-  },
-  {
-    title: "Track until it’s ready",
-    description: "See each step, from diagnosis to handover.",
-  },
+  { title: "Choose a service", text: "Pick what needs fixing, from phones to fridges to bicycles." },
+  { title: "Compare shops", text: "See each local shop’s estimated price side by side." },
+  { title: "Send an inquiry", text: "Name, phone and the problem. You get a reference number straight away." },
+  { title: "Track it", text: "Follow it from pending to completed with your reference and phone number." },
 ];
 
-function SectionHeading({ title, text, linkTo, linkLabel }) {
+function SectionHeading({ title, text, linkTo, linkLabel, dark = false }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink/10 pb-5">
-      <div>
-        <h2 className="text-2xl font-black tracking-tight sm:text-3xl">{title}</h2>
-        {text && <p className="mt-1.5 max-w-xl text-ink/60">{text}</p>}
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="max-w-2xl">
+        <h2 className={`text-3xl font-bold sm:text-4xl ${dark ? "text-white" : "text-ink"}`}>{title}</h2>
+        {text && <p className={`mt-3 text-lg leading-7 ${dark ? "text-white/60" : "text-ink/60"}`}>{text}</p>}
       </div>
       {linkTo && (
-        <Link
-          to={linkTo}
-          className="text-sm font-bold text-ink underline decoration-amber-400 decoration-2 underline-offset-4 transition hover:decoration-ink"
-        >
+        <Link to={linkTo} className={`inline-flex items-center gap-1.5 text-sm ${textLink}`}>
           {linkLabel}
         </Link>
       )}
@@ -44,213 +33,305 @@ function SectionHeading({ title, text, linkTo, linkLabel }) {
 }
 
 export default function Home() {
+  const navigate = useNavigate();
   const [services, setServices] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [area, setArea] = useState("");
+  const [serviceId, setServiceId] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api("/services")
-      .then(setServices)
-      .catch(() => setError("Services couldn’t load. Refresh the page to try again."))
-      .finally(() => setLoading(false));
+    Promise.all([api("/services"), api("/categories")])
+      .then(([s, c]) => {
+        setServices(s);
+        setCategories(c);
+      })
+      .catch(() => setError("Services could not be loaded. Refresh the page to try again."));
+    api("/stats").then(setStats).catch(() => {});
+    api("/reviews/summary").then(setSummary).catch(() => {});
   }, []);
 
-  const categories = [...new Set(services.map((s) => s.category).filter(Boolean))].slice(0, 6);
+  const popular = [...services]
+    .sort((a, b) => b.provider_count - a.provider_count || a.service_name.localeCompare(b.service_name))
+    .slice(0, 6);
+
+  const ordered = [...categories].sort((a, b) => b.provider_count - a.provider_count);
+
+  function search(e) {
+    e.preventDefault();
+    const query = new URLSearchParams();
+    if (serviceId) query.set("service_id", serviceId);
+    if (area.trim()) query.set("area", area.trim());
+    navigate(`/providers${query.size ? `?${query}` : ""}`);
+  }
 
   return (
-    <div className="space-y-20 sm:space-y-24">
-      {/* Hero */}
-      <section className="grid gap-12 pt-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-16 lg:pt-10">
-        <div>
-          <h1 className="max-w-xl text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-            Broken today.
-            <br />
-            Fixed by a local pro.
-          </h1>
-          <p className="mt-6 max-w-md text-lg leading-8 text-ink/65">
-            Find a trusted repair shop near you, see the starting price before you go, and
-            follow your repair until it’s ready to collect.
-          </p>
-
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to="/services"
-              className="rounded-lg bg-ink px-6 py-3.5 font-bold text-white transition hover:bg-ink/85"
-            >
-              Find a repair
-            </Link>
-            <Link
-              to="/track"
-              className="rounded-lg border-2 border-ink/15 px-6 py-3 font-bold text-ink transition hover:border-ink"
-            >
-              Track my repair
-            </Link>
+    <div className="pb-24">
+      <section className="relative -mt-19 bg-hive text-white">
+        <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute inset-0 bg-[radial-gradient(55%_60%_at_50%_0%,rgb(255_176_0/0.32),transparent_70%)]" />
+          <div className="absolute inset-0 [mask-image:radial-gradient(70%_70%_at_50%_10%,black,transparent)]">
+            <div className="comb-mask [--comb:rgb(255_176_0/0.16)]" />
           </div>
-
-          {categories.length > 0 && (
-            <div className="mt-10">
-              <p className="text-sm font-semibold text-ink/50">Popular fixes</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {categories.map((category) => (
-                  <Link
-                    key={category}
-                    to="/services"
-                    className="rounded-full bg-amber-100 px-3.5 py-1.5 text-sm font-semibold text-amber-900 transition hover:bg-amber-200"
-                  >
-                    {category}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* Repair ticket */}
-        <div className="relative">
-          <div className="absolute -inset-3 -z-10 rotate-2 rounded-2xl bg-amber-400" aria-hidden="true" />
-          <div className="rounded-2xl bg-white shadow-xl shadow-ink/10 ring-1 ring-ink/10">
-            <div className="flex items-center justify-between px-6 pt-6">
-              <h2 className="text-lg font-extrabold">What needs fixing?</h2>
-              {services.length > 0 && (
-                <span className="rounded-md bg-ink/5 px-2 py-1 text-xs font-bold text-ink/60">
-                  {services.length} services
-                </span>
-              )}
-            </div>
+        <div className={`relative mx-auto max-w-6xl px-4 pt-19 sm:px-6 ${stats ? "" : "pb-20"}`}>
+          <div className="mx-auto max-w-3xl pt-14 text-center sm:pt-20">
+           
+            <h1 className="mt-7 text-[2.3rem] font-extrabold leading-[0.95] text-white sm:text-7xl lg:text-[5.25rem]">
+              Broken today
+              <br />
+              Fixed by a local pro
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-white/65">
+              Find a repair shop near you, compare what each one charges, and follow your repair until it’s ready to collect.
+            </p>
+          </div>
 
-            {/* Perforated tear line */}
-            <div className="relative my-5" aria-hidden="true">
-              <div className="absolute -left-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-[var(--page-bg,#fafaf9)] ring-1 ring-ink/10" />
-              <div className="absolute -right-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-[var(--page-bg,#fafaf9)] ring-1 ring-ink/10" />
-              <div className="mx-6 border-t-2 border-dashed border-ink/15" />
-            </div>
+          <form
+            onSubmit={search}
+            className="mx-auto mt-10 grid max-w-3xl gap-1 rounded-[1.75rem] bg-white p-1.5 shadow-float sm:grid-cols-[1.2fr_1fr_auto] sm:rounded-full"
+          >
+            <label className="flex flex-col rounded-full px-6 py-3 text-left hover:bg-paper">
+              <span className="text-xs font-semibold text-ink">What needs fixing</span>
+              <select
+                value={serviceId}
+                onChange={(e) => setServiceId(e.target.value)}
+                className="-ml-1 mt-0.5 w-full cursor-pointer truncate bg-transparent text-[15px] text-ink/75 outline-none"
+              >
+                <option value="">Any repair</option>
+                {categories.map((c) => (
+                  <optgroup key={c.category_id} label={c.category_name}>
+                    {services
+                      .filter((s) => s.category_id === c.category_id)
+                      .map((s) => (
+                        <option key={s.service_id} value={s.service_id}>{s.service_name}</option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col rounded-full px-6 py-3 text-left hover:bg-paper sm:border-l sm:border-line">
+              <span className="text-xs font-semibold text-ink">Area or city</span>
+              <input
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+                placeholder="e.g. Mirpur or Chattogram"
+                className="mt-0.5 w-full bg-transparent text-[15px] outline-none placeholder:text-ink/40"
+              />
+            </label>
+            <button type="submit" className={`${button("honey", "lg")} h-auto min-h-13 px-8`}>
+              <FiSearch size={18} aria-hidden="true" />
+              Find shops
+            </button>
+          </form>
 
-            <div className="px-3 pb-3">
-              {loading && <p className="px-3 py-4 text-sm text-ink/50">Loading services…</p>}
-              {!loading && services.length === 0 && (
-                <p className="px-3 py-4 text-sm text-ink/60">
-                  {error || "Services will show here once shops add them."}
-                </p>
-              )}
-              {services.slice(0, 4).map((service) => (
+          {popular.length > 0 && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <span className="mr-1 text-sm text-white/55">Popular</span>
+              {popular.slice(0, 4).map((s) => (
                 <Link
-                  key={service.service_id}
-                  to={`/services/${service.service_id}`}
-                  state={{ service }}
-                  className="group flex items-center justify-between gap-4 rounded-xl px-3 py-3 transition hover:bg-amber-50"
+                  key={s.service_id}
+                  to={`/services/${s.service_id}`}
+                  className="rounded-full border border-white/15 px-3.5 py-1.5 text-sm font-medium text-white/85 hover:border-amber-400 hover:text-amber-400"
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate font-bold">{service.service_name}</span>
-                    <span className="block text-sm text-ink/50">{service.category}</span>
-                  </span>
-                  <span className="shrink-0 text-sm font-bold text-ink/40 transition group-hover:text-amber-700">
-                    View
-                  </span>
+                  {s.service_name}
                 </Link>
               ))}
             </div>
+          )}
 
-            <Link
-              to="/services"
-              className="block rounded-b-2xl border-t border-ink/10 bg-ink/[0.03] px-6 py-4 text-center text-sm font-bold transition hover:bg-amber-50"
-            >
-              See every service
+          {stats && (
+            <dl className="mx-auto mt-16 grid max-w-4xl grid-cols-2 gap-y-8 border-t border-white/10 py-10 text-center sm:mt-20 sm:py-12 md:grid-cols-4">
+              {[
+                [stats.shops, "Verified shops"],
+                [stats.services, "Repair services"],
+                [stats.completed_repairs, "Repairs completed"],
+                [stats.average_rating ?? "—", "Average rating"],
+              ].map(([value, label]) => (
+                <div key={label}>
+                  <dd className="font-display text-4xl font-bold tabular-nums text-amber-400">{value}</dd>
+                  <dt className="mt-1 text-sm text-white/60">{label}</dt>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl space-y-24 px-4 pt-24 sm:space-y-28 sm:px-6 sm:pt-28">
+        <section>
+          <SectionHeading
+            title="Browse by category"
+            text="Five kinds of repair, from the phone in your pocket to the sofa in your living room."
+            linkTo="/services"
+            linkLabel="All services"
+          />
+          {error && <p className="mt-6 text-ink/60">{error}</p>}
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2">
+            {ordered.map((c, i) => {
+              const featured = i === 0;
+              return (
+                <li key={c.category_id} className={featured ? "sm:col-span-2 lg:col-span-1 lg:row-span-2" : ""}>
+                  <Link
+                    to={`/services?category=${c.category_id}`}
+                    className={`group relative flex h-full flex-col overflow-hidden rounded-3xl p-6 ${
+                      featured
+                        ? "min-h-64 bg-hive text-white"
+                        : "border border-ink/5 bg-white shadow-card hover:border-ink/25"
+                    }`}
+                  >
+                    {featured && <div className="comb-mask [--comb:rgb(255_176_0/0.09)]" />}
+                    <div className="relative flex items-start justify-between gap-4">
+                      <HexIcon icon={categoryIcon(c.category_name)} tone={featured ? "honey" : "soft"} size={featured ? "lg" : "md"} />
+                      <FiArrowUpRight
+                        size={22}
+                        aria-hidden="true"
+                        className={featured ? "text-white/40 group-hover:text-amber-400" : "text-ink/25 group-hover:text-ink"}
+                      />
+                    </div>
+                    <div className={`relative ${featured ? "mt-auto pt-16" : "mt-6"}`}>
+                      <h3 className={`font-bold ${featured ? "text-3xl" : "text-xl"}`}>{c.category_name}</h3>
+                      <p className={`mt-1.5 text-sm leading-6 ${featured ? "text-white/60" : "text-ink/55"}`}>{c.description}</p>
+                      <p className={`mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm ${featured ? "text-white/80" : "text-ink/70"}`}>
+                        <span className="tabular-nums">{c.service_count} services</span>
+                        <span className="tabular-nums">{Number(c.provider_count)} shops</span>
+                        {c.starting_price !== null && (
+                          <span className={`font-semibold tabular-nums ${featured ? "text-amber-400" : "text-ink"}`}>
+                            from {formatPrice(c.starting_price)}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="relative overflow-hidden rounded-[2rem] bg-white px-6 py-12 shadow-card sm:px-10 lg:px-14 lg:py-16">
+          <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+            <div>
+              <h2 className="text-3xl font-bold sm:text-4xl">From broken to fixed in four steps</h2>
+              <p className="mt-4 text-lg leading-7 text-ink/60">
+                No account and no phone calls to ten shops. The last step is the same page you’ll use to check on your repair.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link to="/request" className={button("honey", "lg")}>Send a repair inquiry</Link>
+                <Link to="/track" className={button("secondary", "lg")}>Track an inquiry</Link>
+              </div>
+            </div>
+            <ol className="relative">
+              {stages.map((stage, i) => {
+                const last = i === stages.length - 1;
+                return (
+                  <li key={stage.title} className="relative flex gap-5 pb-8 last:pb-0">
+                    {!last && <span className="absolute left-6 top-12 h-[calc(100%-3rem)] w-px bg-line" aria-hidden="true" />}
+                    <span
+                      className={`hex flex h-12 w-12 shrink-0 items-center justify-center font-display text-lg font-bold ${
+                        last ? "bg-amber-400 text-ink" : "bg-hive text-white"
+                      }`}
+                    >
+                      {i + 1}
+                    </span>
+                    <div className="flex-1 rounded-2xl border border-line bg-paper/60 px-5 py-4">
+                      <h3 className="text-lg font-semibold">{stage.title}</h3>
+                      <p className="mt-1 text-sm leading-6 text-ink/60">{stage.text}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
+
+        {popular.length > 0 && (
+          <section>
+            <SectionHeading
+              title="Most compared repairs"
+              text="The repairs with the most shops to choose from, and the lowest listed price."
+              linkTo="/services"
+              linkLabel="Browse every service"
+            />
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {popular.map((s) => (
+                <ServiceCard key={s.service_id} s={s} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="grid gap-6 lg:grid-cols-[0.75fr_1.25fr]">
+          <div className="relative flex flex-col overflow-hidden rounded-[2rem] bg-hive p-8 text-white sm:p-10">
+            <div className="comb-mask [--comb:rgb(255_176_0/0.08)]" />
+            <h2 className="relative text-3xl font-bold">What customers say</h2>
+            {summary && summary.total > 0 ? (
+              <div className="relative mt-8">
+                <p className="flex items-end gap-3">
+                  <span className="font-display text-7xl font-extrabold leading-none tabular-nums">{summary.average}</span>
+                  <span className="pb-2 text-white/60">out of 5</span>
+                </p>
+                <Stars value={summary.average} className="mt-3 block text-xl" />
+                <p className="mt-2 text-sm text-white/60">From {summary.total} reviews of completed repairs</p>
+                <ul className="mt-6 space-y-2">
+                  {summary.breakdown.map((b) => (
+                    <li key={b.stars} className="flex items-center gap-3 text-sm">
+                      <span className="w-12 shrink-0 text-white/70">{b.stars} {b.stars === 1 ? "star" : "stars"}</span>
+                      <span className="h-2 flex-1 rounded-full bg-white/10" aria-hidden="true">
+                        <span
+                          className="block h-2 rounded-full bg-amber-400"
+                          style={{ width: `${(b.total / summary.total) * 100}%` }}
+                        />
+                      </span>
+                      <span className="w-6 shrink-0 text-right tabular-nums text-white/70">{b.total}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="relative mt-4 text-white/60">Reviews appear after repairs are completed.</p>
+            )}
+            <Link to="/testimonials" className="relative mt-auto inline-flex items-center gap-1.5 pt-8 text-sm font-semibold text-amber-400 hover:text-amber-300">
+              Read every review
+              <FiArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>
-        </div>
-      </section>
+          <TestimonialsSection limit={4} className="grid gap-4 sm:grid-cols-2" />
+        </section>
 
-      {/* Services */}
-      <section>
-        <SectionHeading
-          title="Popular services"
-          text="The repairs people book most often."
-          linkTo="/services"
-          linkLabel="All services"
-        />
-
-        {loading && <p className="mt-8 text-ink/55">Loading services…</p>}
-        {error && (
-          <p role="status" className="mt-8 rounded-lg border border-ink/10 bg-white p-4 text-ink/65">
-            {error}
-          </p>
-        )}
-        {!loading && !error && services.length === 0 && (
-          <p className="mt-8 rounded-lg border border-ink/10 bg-white p-4 text-ink/65">
-            No services yet. Check back soon.
-          </p>
-        )}
-        {!loading && !error && services.length > 0 && (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {services.slice(0, 3).map((service) => (
-              <ServiceCard key={service.service_id} s={service} />
-            ))}
+        <section className="relative overflow-hidden rounded-[2rem] bg-amber-100 px-6 py-12 sm:px-10 lg:px-14">
+          <div className="comb-mask [--comb:rgb(154_100_0/0.12)]" />
+          <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+            <div>
+              <h2 className="text-3xl font-bold sm:text-4xl">Run a repair shop?</h2>
+              <p className="mt-4 max-w-lg text-lg leading-7 text-ink/70">
+                List your services and prices, and get inquiries from customers in your area. Every shop is reviewed by our team before it goes live.
+              </p>
+              <Link to="/become-provider" className={`${button("primary", "lg")} mt-8`}>
+                Apply to list your shop
+                <FiArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+            <ul className="space-y-3">
+              {[
+                "Customers see your prices next to other shops",
+                "Inquiries arrive with the customer’s phone and problem",
+                "Reviews from completed repairs show on your listing",
+              ].map((item) => (
+                <li key={item} className="flex items-center gap-3 rounded-2xl bg-white/80 px-5 py-4 font-medium">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-amber-400">
+                    <FiCheck size={15} aria-hidden="true" />
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
-        )}
-      </section>
-
-      {/* How it works, drawn as a tracking line */}
-      <section className="rounded-2xl bg-ink px-6 py-12 text-white sm:px-10 lg:px-14">
-        <h2 className="text-2xl font-black tracking-tight sm:text-3xl">How a repair moves</h2>
-        <p className="mt-2 max-w-lg text-white/60">
-          The same steps you’ll see on your tracking page.
-        </p>
-
-        <ol className="relative mt-10 grid gap-8 md:grid-cols-4 md:gap-6">
-          <div
-            className="absolute left-[11px] top-3 h-[calc(100%-24px)] w-0.5 bg-white/15 md:left-3 md:right-3 md:top-[11px] md:h-0.5 md:w-auto"
-            aria-hidden="true"
-          />
-          {stages.map((stage, i) => (
-            <li key={stage.title} className="relative flex gap-4 md:block">
-              <span
-                className={`relative z-10 block h-6 w-6 shrink-0 rounded-full border-4 border-ink ${
-                  i === stages.length - 1 ? "bg-amber-400" : "bg-white"
-                }`}
-                aria-hidden="true"
-              />
-              <div className="md:mt-5">
-                <h3 className="font-extrabold">{stage.title}</h3>
-                <p className="mt-1.5 text-sm leading-6 text-white/60">{stage.description}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Reviews */}
-      <section>
-        <SectionHeading
-          title="What customers say"
-          linkTo="/testimonials"
-          linkLabel="All reviews"
-        />
-        <div className="mt-8">
-          <TestimonialsSection limit={3} />
-        </div>
-      </section>
-
-      {/* Closing bar */}
-      <section className="flex flex-col items-start justify-between gap-6 rounded-2xl border-2 border-ink px-6 py-8 sm:px-10 md:flex-row md:items-center">
-        <div>
-          <h2 className="text-2xl font-black tracking-tight">Something broken right now?</h2>
-          <p className="mt-1.5 text-ink/65">Send a repair request in a few minutes. No account needed.</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            to="/services"
-            className="rounded-lg bg-amber-400 px-6 py-3.5 font-bold text-ink transition hover:bg-amber-500"
-          >
-            Find a repair
-          </Link>
-          <Link
-            to="/become-provider"
-            className="rounded-lg px-4 py-3.5 font-bold text-ink/70 transition hover:text-ink"
-          >
-            I run a repair shop
-          </Link>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

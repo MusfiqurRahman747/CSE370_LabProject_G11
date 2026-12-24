@@ -1,19 +1,19 @@
+import { statusLabel } from "../lib/ui";
+
 const styles = {
-  pending: "bg-gray-100 text-gray-700",
-  accepted: "bg-blue-100 text-blue-700",
-  in_repair: "bg-amber-100 text-amber-800",
-  ready: "bg-purple-100 text-purple-700",
-  completed: "bg-green-100 text-green-700",
-  approved: "bg-green-100 text-green-700",
-  cancelled: "bg-red-100 text-red-700",
-  rejected: "bg-red-100 text-red-700",
+  pending: "bg-stone-100 text-stone-700 ring-stone-200",
+  accepted: "bg-sky-50 text-sky-800 ring-sky-200",
+  in_progress: "bg-amber-50 text-amber-800 ring-amber-200",
+  completed: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  approved: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  rejected: "bg-red-50 text-red-800 ring-red-200",
 };
 
 export default function StatusBadge({ status }) {
-  const style = styles[status] ?? "bg-gray-100 text-gray-700";
+  const style = styles[status] ?? "bg-stone-100 text-stone-700 ring-stone-200";
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${style}`}>
-      {String(status).replaceAll("_", " ")}
+    <span className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${style}`}>
+      {statusLabel(status)}
     </span>
   );
 }

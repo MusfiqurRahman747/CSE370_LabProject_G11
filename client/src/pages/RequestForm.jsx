@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { FiCheck, FiCopy } from "react-icons/fi";
 import { api } from "../lib/api";
-
-const inputClass =
-  "w-full rounded-xl border border-amber-200 bg-white px-4 py-3 outline-none transition focus:border-amber-400 focus:ring-2 focus:ring-amber-100";
+import { Field, Notice, PageHeader } from "../components/ui";
+import { button, formatPrice, inputClass } from "../lib/ui";
 
 const emptyForm = {
   name: "",
@@ -19,32 +19,87 @@ const emptyForm = {
   delivery_mode: "self_pickup",
 };
 
-function Field({ label, children, error }) {
+function Choice({ name, value, checked, onChange, title, text }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-bold">{label}</span>
-      {children}
-      {error && <span className="mt-1 block text-sm text-red-600">{error[0]}</span>}
+    <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${checked ? "border-amber-400 bg-amber-50 ring-1 ring-amber-400" : "border-line bg-white hover:border-ink/30"}`}>
+      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="mt-1 accent-ink" />
+      <span>
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-sm text-ink/55">{text}</span>
+      </span>
     </label>
   );
 }
 
+function Section({ number, title, children }) {
+  return (
+    <section className="border-t border-line pt-8 first:border-0 first:pt-0">
+      <h2 className="flex items-center gap-3 text-xl font-bold">
+        <span className="hex flex h-9 w-8 shrink-0 items-center justify-center bg-hive font-display text-sm text-amber-400" aria-hidden="true">
+          {number}
+        </span>
+        {title}
+      </h2>
+      <div className="mt-5 space-y-4">{children}</div>
+    </section>
+  );
+}
+
+function Confirmation({ reference, phone }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard?.writeText(reference).then(() => setCopied(true)).catch(() => {});
+  };
+  return (
+    <div className="mx-auto max-w-xl">
+      <div className="hex flex h-16 w-14 items-center justify-center bg-amber-400 text-ink">
+        <FiCheck size={26} aria-hidden="true" />
+      </div>
+      <h1 className="mt-6 text-4xl font-bold">Inquiry sent</h1>
+      <p className="mt-3 text-lg leading-7 text-ink/60">
+        The shop will review it and update the status. Save your reference number to check on it.
+      </p>
+
+      <div className="mt-8 rounded-3xl border border-ink/5 bg-white shadow-card">
+        <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-t-3xl bg-hive p-6 text-white">
+          <div className="comb-mask [--comb:rgb(255_176_0/0.1)]" />
+          <div className="relative">
+            <p className="text-sm text-white/60">Reference number</p>
+            <p className="mt-1 font-mono text-3xl font-semibold tracking-wider text-amber-400">{reference}</p>
+          </div>
+          <button type="button" onClick={copy} className={`${button("honey", "md")} relative`}>
+            {copied ? <FiCheck size={16} aria-hidden="true" /> : <FiCopy size={16} aria-hidden="true" />}
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+        <p className="border-t border-line px-5 py-4 text-sm leading-6 text-ink/60">
+          To track it you need this number and the phone number you used, <span className="font-medium text-ink">{phone}</span>.
+        </p>
+      </div>
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link to={`/track/${encodeURIComponent(reference)}`} className={button("primary", "lg")}>Track this inquiry</Link>
+        <Link to="/services" className={button("secondary", "lg")}>Back to services</Link>
+      </div>
+    </div>
+  );
+}
+
 export default function RequestForm() {
-  const location = useLocation();
-  const initialService = location.state?.service;
-  const initialProvider = location.state?.provider;
+  const [params] = useSearchParams();
   const [services, setServices] = useState([]);
   const [providers, setProviders] = useState([]);
   const [form, setForm] = useState({
     ...emptyForm,
-    service_id: initialService?.service_id ? String(initialService.service_id) : "",
-    provider_id: initialProvider?.provider_id ? String(initialProvider.provider_id) : "",
+    service_id: params.get("service") ?? "",
+    provider_id: params.get("provider") ?? "",
   });
+  const [showOptional, setShowOptional] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [trackingId, setTrackingId] = useState("");
+  const [reference, setReference] = useState("");
 
   useEffect(() => {
     Promise.all([api("/services"), api("/providers")])
@@ -52,20 +107,20 @@ export default function RequestForm() {
         setServices(serviceList);
         setProviders(providerList);
       })
-      .catch(() => setLoadError("Could not load the service and provider list. Please try again later."));
+      .catch(() => setLoadError("The list of services and shops could not be loaded. Check that the server is running, then reload the page."));
   }, []);
 
   const availableProviders = useMemo(
     () =>
-      providers.filter((provider) =>
-        provider.offers.some((offer) => String(offer.service_id) === form.service_id),
-      ),
+      providers
+        .map((p) => ({ ...p, offer: p.offers.find((o) => String(o.service_id) === form.service_id) }))
+        .filter((p) => p.offer)
+        .sort((a, b) => a.offer.price - b.offer.price),
     [providers, form.service_id],
   );
 
-  const selectedOffer = availableProviders
-    .find((provider) => String(provider.provider_id) === form.provider_id)
-    ?.offers.find((offer) => String(offer.service_id) === form.service_id);
+  const service = services.find((s) => String(s.service_id) === form.service_id);
+  const provider = availableProviders.find((p) => String(p.provider_id) === form.provider_id);
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -81,7 +136,6 @@ export default function RequestForm() {
     setErrors({});
     setSubmitError("");
     setSubmitting(true);
-
     try {
       const result = await api("/support", {
         method: "POST",
@@ -91,126 +145,159 @@ export default function RequestForm() {
           provider_id: Number(form.provider_id),
         }),
       });
-      setTrackingId(result.tracking_id);
+      setReference(result.tracking_id);
+      window.scrollTo(0, 0);
     } catch (error) {
-      if (error.details) setErrors(error.details);
-      else setSubmitError(error.message || "Could not submit your request. Please try again.");
+      if (error.details) {
+        setErrors({
+          ...error.details,
+          ...(form.service_id ? {} : { service_id: ["Choose a service"] }),
+          ...(form.provider_id || !error.details.provider_id ? {} : { provider_id: ["Choose a shop"] }),
+        });
+        if (["email", "city", "area_name", "home_address"].some((k) => error.details[k])) setShowOptional(true);
+        setSubmitError("Some details need fixing. Check the highlighted fields.");
+      } else {
+        setSubmitError(error.message || "The inquiry could not be sent. Try again.");
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
-  if (trackingId) {
-    return (
-      <div className="mx-auto max-w-xl rounded-3xl border border-amber-100 bg-white p-8 text-center shadow-sm sm:p-10">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl" aria-hidden="true">✓</span>
-        <p className="mt-5 text-sm font-extrabold uppercase tracking-[0.16em] text-emerald-700">Request received</p>
-        <h1 className="mt-2 text-3xl font-black">Your repair is in motion</h1>
-        <p className="mt-3 text-ink/65">Save this tracking ID to check your request status later.</p>
-        <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 font-mono text-xl font-black tracking-wider">{trackingId}</p>
-        <Link
-          to={`/track/${encodeURIComponent(trackingId)}`}
-          className="mt-6 inline-flex rounded-xl bg-amber-400 px-6 py-3 font-bold hover:bg-amber-500"
-        >
-          Track your request
-        </Link>
-      </div>
-    );
-  }
+  if (reference) return <Confirmation reference={reference} phone={form.phone} />;
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link to="/services" className="text-sm font-bold text-amber-700 hover:underline">← Browse services</Link>
-      <div className="mt-5">
-        <p className="text-sm font-extrabold uppercase tracking-[0.16em] text-amber-600">No account required</p>
-        <h1 className="mt-2 text-3xl font-black sm:text-4xl">Request a repair</h1>
-        <p className="mt-2 text-ink/60">Share a few details so your chosen provider can help.</p>
-      </div>
+    <div>
+      <PageHeader
+        title="Send a repair inquiry"
+        text="No account needed. Tell the shop what is wrong and you get a reference number to track it."
+      />
 
       {loadError ? (
-        <p role="alert" className="mt-6 rounded-xl bg-white p-4 text-red-600">{loadError}</p>
+        <div className="mt-8"><Notice tone="error" title="The form could not be loaded">{loadError}</Notice></div>
       ) : (
-        <form onSubmit={onSubmit} className="mt-7 space-y-8 rounded-3xl border border-amber-100 bg-white p-5 shadow-sm sm:p-8">
-          <section>
-            <h2 className="text-lg font-extrabold">Your contact details</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="Full name" error={errors.name}>
-                <input required minLength={2} name="name" value={form.name} onChange={updateField} className={inputClass} autoComplete="name" />
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px] lg:gap-10">
+          <form onSubmit={onSubmit} noValidate className="space-y-7 rounded-3xl border border-ink/5 bg-white shadow-card p-5 sm:p-8">
+            <Section number="1" title="What needs fixing?">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Service" error={errors.service_id}>
+                  <select required name="service_id" value={form.service_id} onChange={updateField} className={inputClass}>
+                    <option value="">Choose a service</option>
+                    {[...new Set(services.map((s) => s.category))].map((category) => (
+                      <optgroup key={category} label={category}>
+                        {services.filter((s) => s.category === category).map((s) => (
+                          <option key={s.service_id} value={s.service_id}>{s.service_name}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </Field>
+                <Field
+                  label="Shop"
+                  error={errors.provider_id}
+                  hint={form.service_id && availableProviders.length === 0 ? "No shop offers this service yet." : undefined}
+                >
+                  <select required name="provider_id" value={form.provider_id} onChange={updateField} className={inputClass} disabled={!form.service_id || availableProviders.length === 0}>
+                    <option value="">{form.service_id ? "Choose a shop" : "Choose a service first"}</option>
+                    {availableProviders.map((p) => (
+                      <option key={p.provider_id} value={p.provider_id}>
+                        {p.business_name}, {formatPrice(p.offer.price)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <Field label="Describe the problem" error={errors.problem_description} hint="What happened, the brand or model, and anything you've already tried.">
+                <textarea required name="problem_description" rows={4} value={form.problem_description} onChange={updateField} className={inputClass} />
               </Field>
-              <Field label="Phone number" error={errors.phone}>
-                <input required minLength={6} name="phone" value={form.phone} onChange={updateField} className={inputClass} autoComplete="tel" />
-              </Field>
-              <Field label="Email address" error={errors.email}>
-                <input required type="email" name="email" value={form.email} onChange={updateField} className={inputClass} autoComplete="email" />
-              </Field>
-              <Field label="City" error={errors.city}>
-                <input name="city" value={form.city} onChange={updateField} className={inputClass} autoComplete="address-level2" />
-              </Field>
-              <Field label="Area" error={errors.area_name}>
-                <input name="area_name" value={form.area_name} onChange={updateField} className={inputClass} />
-              </Field>
-              <Field label="Home address" error={errors.home_address}>
-                <input required minLength={5} name="home_address" value={form.home_address} onChange={updateField} className={inputClass} autoComplete="street-address" />
-              </Field>
-            </div>
-          </section>
+            </Section>
 
-          <section>
-            <h2 className="text-lg font-extrabold">What needs fixing?</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="Service" error={errors.service_id}>
-                <select required name="service_id" value={form.service_id} onChange={updateField} className={inputClass}>
-                  <option value="">Choose a service</option>
-                  {services.map((service) => (
-                    <option key={service.service_id} value={service.service_id}>{service.service_name}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Provider" error={errors.provider_id}>
-                <select required name="provider_id" value={form.provider_id} onChange={updateField} className={inputClass} disabled={!form.service_id}>
-                  <option value="">Choose a provider</option>
-                  {availableProviders.map((provider) => (
-                    <option key={provider.provider_id} value={provider.provider_id}>{provider.business_name}</option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            {form.service_id && availableProviders.length === 0 && (
-              <p className="mt-2 text-sm text-ink/55">No providers currently offer this service.</p>
-            )}
-            {selectedOffer && (
-              <p className="mt-2 text-sm font-bold text-amber-700">
-                Listed price: ৳{Number(selectedOffer.price).toLocaleString()}
-              </p>
-            )}
-            <Field label="Describe the problem" error={errors.problem_description}>
-              <textarea required minLength={5} name="problem_description" rows={4} value={form.problem_description} onChange={updateField} className={inputClass} placeholder="Tell us what happened and any details that may help..." />
-            </Field>
-          </section>
+            <Section number="2" title="Your contact details">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Full name" error={errors.name}>
+                  <input required name="name" value={form.name} onChange={updateField} className={inputClass} autoComplete="name" />
+                </Field>
+                <Field label="Phone number" error={errors.phone} hint="You'll need it to track the inquiry.">
+                  <input required type="tel" name="phone" value={form.phone} onChange={updateField} className={inputClass} autoComplete="tel" placeholder="01XXXXXXXXX" />
+                </Field>
+              </div>
 
-          <section>
-            <h2 className="text-lg font-extrabold">Pickup and delivery</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="How will the item reach the provider?" error={errors.pickup_mode}>
-                <select name="pickup_mode" value={form.pickup_mode} onChange={updateField} className={inputClass}>
-                  <option value="self_dropoff">I will drop it off</option>
-                  <option value="provider_pickup">Provider pickup</option>
-                </select>
-              </Field>
-              <Field label="How would you like it returned?" error={errors.delivery_mode}>
-                <select name="delivery_mode" value={form.delivery_mode} onChange={updateField} className={inputClass}>
-                  <option value="self_pickup">I will pick it up</option>
-                  <option value="home_delivery">Home delivery</option>
-                </select>
-              </Field>
-            </div>
-          </section>
+              {!showOptional ? (
+                <button type="button" onClick={() => setShowOptional(true)} className="text-sm font-medium text-ink/65 underline underline-offset-4 hover:text-ink">
+                  Add email and address (optional)
+                </button>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Email" optional error={errors.email}>
+                    <input type="email" name="email" value={form.email} onChange={updateField} className={inputClass} autoComplete="email" />
+                  </Field>
+                  <Field label="City" optional error={errors.city}>
+                    <input name="city" value={form.city} onChange={updateField} className={inputClass} autoComplete="address-level2" />
+                  </Field>
+                  <Field label="Area" optional error={errors.area_name}>
+                    <input name="area_name" value={form.area_name} onChange={updateField} className={inputClass} />
+                  </Field>
+                  <Field label="Home address" optional error={errors.home_address} hint="Needed for pickup or home delivery.">
+                    <input name="home_address" value={form.home_address} onChange={updateField} className={inputClass} autoComplete="street-address" />
+                  </Field>
+                </div>
+              )}
+            </Section>
 
-          {submitError && <p role="alert" className="font-semibold text-red-600">{submitError}</p>}
-          <button type="submit" disabled={submitting || !services.length || !providers.length} className="w-full rounded-xl bg-amber-400 py-3.5 font-extrabold transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60">
-            {submitting ? "Sending request..." : "Send repair request"}
-          </button>
-        </form>
+            <Section number="3" title="Drop-off and return">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Choice name="pickup_mode" value="self_dropoff" checked={form.pickup_mode === "self_dropoff"} onChange={updateField} title="I'll drop it off" text="Bring the item to the shop." />
+                <Choice name="pickup_mode" value="provider_pickup" checked={form.pickup_mode === "provider_pickup"} onChange={updateField} title="Shop picks it up" text="The shop collects it from you." />
+                <Choice name="delivery_mode" value="self_pickup" checked={form.delivery_mode === "self_pickup"} onChange={updateField} title="I'll collect it" text="Pick it up when it's ready." />
+                <Choice name="delivery_mode" value="home_delivery" checked={form.delivery_mode === "home_delivery"} onChange={updateField} title="Deliver it home" text="The shop brings it back." />
+              </div>
+            </Section>
+
+            {submitError && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{submitError}</p>}
+
+            <button type="submit" disabled={submitting || !services.length} className={`${button("honey", "lg")} w-full`}>
+              {submitting ? "Sending…" : "Send inquiry"}
+            </button>
+          </form>
+
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="relative overflow-hidden rounded-3xl bg-hive text-white shadow-float">
+              <div className="comb-mask [--comb:rgb(255_176_0/0.08)]" />
+              <h2 className="relative border-b border-white/10 px-5 py-4 text-lg font-bold">Your inquiry</h2>
+              <dl className="relative space-y-4 px-5 py-5 text-sm">
+                <div>
+                  <dt className="text-white/50">Service</dt>
+                  <dd className="mt-0.5 font-semibold">{service ? service.service_name : "Not chosen yet"}</dd>
+                </div>
+                <div>
+                  <dt className="text-white/50">Shop</dt>
+                  <dd className="mt-0.5 font-semibold">
+                    {provider ? provider.business_name : "Not chosen yet"}
+                    {provider && <span className="block font-normal text-white/55">{[provider.area_name, provider.city].filter(Boolean).join(", ")}</span>}
+                  </dd>
+                </div>
+                <div className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-white/10">
+                  <dt className="text-white/50">Estimated price</dt>
+                  <dd className="mt-1 font-display text-3xl font-bold tabular-nums text-amber-400">{provider ? formatPrice(provider.offer.price) : "—"}</dd>
+                </div>
+              </dl>
+              {service && (
+                <Link to={`/services/${service.service_id}`} className="relative block border-t border-white/10 px-5 py-3.5 text-sm font-semibold text-white/75 hover:text-amber-400">
+                  Compare prices for {service.service_name}
+                </Link>
+              )}
+            </div>
+
+            <ol className="mt-6 space-y-3 px-1 text-sm text-ink/60">
+              {["You get a reference number right away.", "The shop accepts the inquiry and starts work.", "Check the status any time with your reference and phone number."].map((step, i) => (
+                <li key={step} className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-semibold text-ink">{i + 1}</span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </div>
       )}
     </div>
   );

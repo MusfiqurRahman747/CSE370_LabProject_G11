@@ -84,7 +84,6 @@ CREATE TABLE status_history (
   FOREIGN KEY (support_id) REFERENCES customer_support(support_id) ON DELETE CASCADE
 );
 
--- Sample data (providers and services are added by you, since there is no sign-up)
 INSERT INTO users (user_id, name, phone, email, area_name, city) VALUES
 (1, 'Rahim Electronics', '01711000001', 'rahim@fixbee.test', 'Area One', 'Dhaka'),
 (2, 'Karim Mobile Care', '01711000002', 'karim@fixbee.test', 'Area Two', 'Dhaka');

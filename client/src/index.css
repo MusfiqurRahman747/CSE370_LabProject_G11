@@ -1,17 +1,59 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #1f1f20;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", "Instrument Sans", ui-sans-serif, sans-serif;
+
+  --color-ink: #1c1913;
+  --color-hive: #1f1c16;
+  --color-hive-2: #2a2620;
+  --color-paper: #f4f4f1;
+  --color-line: #e3e2dc;
 
   --color-amber-50: #fff8e6;
   --color-amber-100: #ffefc2;
   --color-amber-200: #ffe08a;
   --color-amber-300: #ffcc47;
-  --color-amber-400: #ffab00;
+  --color-amber-400: #ffb000;
   --color-amber-500: #e69a00;
   --color-amber-600: #c27f00;
   --color-amber-700: #9a6400;
   --color-amber-800: #7a4f00;
   --color-amber-900: #5c3b00;
+
+  --shadow-card: 0 1px 2px rgb(28 25 19 / 0.05), 0 12px 32px -16px rgb(28 25 19 / 0.18);
+  --shadow-float: 0 2px 4px rgb(28 25 19 / 0.06), 0 24px 48px -20px rgb(28 25 19 / 0.35);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+}
+
+@layer components {
+  .comb-mask {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-color: var(--comb, rgb(28 25 19 / 0.09));
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='96' viewBox='0 0 56 96'%3E%3Cpath d='M28 0 56 16v32L28 64 0 48V16zM28 64v32' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / 56px 96px;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='96' viewBox='0 0 56 96'%3E%3Cpath d='M28 0 56 16v32L28 64 0 48V16zM28 64v32' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / 56px 96px;
+  }
+  .hex {
+    clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  }
 }

@@ -5,10 +5,10 @@ import { createMessage } from "../queries/contact.js";
 const router = Router();
 
 const schema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  subject: z.string().max(150).optional(),
-  message: z.string().min(10),
+  name: z.string().trim().min(2, "Enter your name").max(100),
+  email: z.string().trim().email("Enter an email address like name@example.com").max(150),
+  subject: z.string().trim().max(150, "Keep the subject under 150 characters").optional(),
+  message: z.string().trim().min(10, "Write at least 10 characters so we can help").max(5000),
 });
 
 router.post("/", async (req, res) => {

@@ -1,18 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { FiClock, FiLock, FiMapPin } from "react-icons/fi";
 import { adminApi, adminSession } from "../lib/api";
 import StatusBadge from "../components/StatusBadge";
+import { Brand } from "../components/ui";
+import InquiriesTab from "../components/admin/InquiriesTab";
+import ReportsTab from "../components/admin/ReportsTab";
+import { button, formatDateTime, formatPrice, inputClass } from "../lib/ui";
 
-const STATUSES = [
-  "pending",
-  "accepted",
-  "in_repair",
-  "ready",
-  "completed",
-  "cancelled",
-];
-
-/* ---------- Code gate ---------- */
 function CodeGate({ onUnlock }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -28,50 +23,44 @@ function CodeGate({ onUnlock }) {
       onUnlock();
     } catch (err) {
       adminSession.clear();
-      setError(err.status === 429 ? err.message : "Invalid admin code.");
+      setError(err.status === 429 ? err.message : "That admin code is not correct.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-amber-50 px-4">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-lg"
-      >
-        <img src="/logo.png" alt="FixBee" className="mx-auto h-14 w-auto rounded-lg" />
-        <h1 className="mt-5 text-2xl font-black">Admin access</h1>
-        <p className="mt-1 text-sm text-ink/60">
-          Enter the 24-character admin code to continue.
-        </p>
-        <input
-          type="password"
-          autoComplete="off"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Admin code"
-          className="mt-5 w-full rounded-xl border border-gray-300 px-4 py-3 text-center font-mono tracking-wider outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-        />
-        {error && <p className="mt-3 font-semibold text-red-600">{error}</p>}
-        <button
-          disabled={busy || !code.trim()}
-          className="mt-5 w-full rounded-xl bg-amber-400 py-3 font-bold hover:bg-amber-500 disabled:opacity-60"
-        >
-          {busy ? "Checking..." : "Enter"}
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-hive px-4">
+      <div className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_0%,rgb(255_176_0/0.28),transparent_70%)]" aria-hidden="true" />
+      <div className="absolute inset-0 [mask-image:radial-gradient(70%_70%_at_50%_30%,black,transparent)]" aria-hidden="true">
+        <div className="comb-mask [--comb:rgb(255_176_0/0.14)]" />
+      </div>
+      <form onSubmit={submit} className="relative w-full max-w-sm rounded-[2rem] bg-white p-8 shadow-float">
+        <Brand />
+        <h1 className="mt-7 text-3xl font-bold">Management dashboard</h1>
+        <p className="mt-1.5 text-sm text-ink/60">Enter the admin code to manage inquiries and see reports.</p>
+        <label className="mt-6 block">
+          <span className="mb-1.5 block text-sm font-medium">Admin code</span>
+          <input
+            type="password"
+            autoComplete="off"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className={`${inputClass} font-mono tracking-wider`}
+          />
+        </label>
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+        <button disabled={busy || !code.trim()} className={`${button("honey", "lg")} mt-5 w-full`}>
+          {busy ? "Checking…" : "Open dashboard"}
         </button>
-        <Link
-          to="/"
-          className="mt-4 inline-block text-sm text-ink/50 hover:underline"
-        >
-          ← Back to website
+        <Link to="/" className="mt-4 block text-center text-sm text-ink/55 hover:text-ink">
+          Back to the website
         </Link>
       </form>
     </div>
   );
 }
 
-/* ---------- Provider applications ---------- */
 function ApplicationsTab() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
@@ -79,181 +68,64 @@ function ApplicationsTab() {
   const load = useCallback(() => {
     adminApi("/admin/applications")
       .then(setRows)
-      .catch(() => setError("Could not load applications."));
+      .catch(() => setError("Shop applications could not be loaded."));
   }, []);
   useEffect(() => {
     load();
   }, [load]);
 
   async function decide(id, status) {
-    await adminApi(`/admin/applications/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
-    });
+    await adminApi(`/admin/applications/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
     load();
   }
 
-  if (error) return <p className="text-red-600">{error}</p>;
-  if (!rows) return <p className="text-ink/50">Loading...</p>;
-  if (rows.length === 0)
-    return <p className="text-ink/50">No applications yet.</p>;
+  if (error) return <p role="alert" className="text-sm text-red-700">{error}</p>;
+  if (!rows) return <p className="text-sm text-ink/50">Loading…</p>;
+  if (rows.length === 0) return <p className="text-sm text-ink/60">No shop applications yet.</p>;
 
   return (
-    <div className="space-y-4">
+    <ul className="grid gap-4 lg:grid-cols-2">
       {rows.map((a) => (
-        <div
-          key={a.provider_id}
-          className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <li key={a.provider_id} className="flex flex-col rounded-3xl border border-ink/5 bg-white shadow-card p-5">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-lg font-extrabold">{a.business_name}</h3>
-              <p className="text-sm text-ink/60">
-                {a.name} · {a.phone} · {a.email}
-              </p>
+              <h3 className="font-semibold">{a.business_name}</h3>
+              <p className="text-sm text-ink/60">{a.name}, {a.phone}</p>
+              <p className="text-sm text-ink/60">{a.email}</p>
             </div>
             <StatusBadge status={a.verification_status} />
           </div>
-
-          <p className="mt-3 text-sm text-ink/80">{a.description}</p>
-          <p className="mt-2 text-sm text-ink/60">
-            📍 {a.office_address} · 🕒 {a.operating_hours}
-          </p>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {a.offers.map((o) => (
-              <span
-                key={o.service_id}
-                className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800"
-              >
-                {o.service_name} · ৳{Number(o.price).toLocaleString()}
-              </span>
-            ))}
+          <p className="mt-3 text-sm leading-6 text-ink/75">{a.description}</p>
+          <div className="mt-3 space-y-1 text-sm text-ink/60">
+            <p className="flex items-center gap-2"><FiMapPin size={14} aria-hidden="true" />{[a.office_address, a.area_name, a.city].filter(Boolean).join(", ")}</p>
+            <p className="flex items-center gap-2"><FiClock size={14} aria-hidden="true" />{a.operating_hours}</p>
           </div>
-
-          <div className="mt-4 flex gap-2">
+          <ul className="mt-4 divide-y divide-line rounded-lg border border-line text-sm">
+            {a.offers.map((o) => (
+              <li key={o.service_id} className="flex justify-between px-3 py-2">
+                <span>{o.service_name}</span>
+                <span className="font-medium tabular-nums">{formatPrice(o.price)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-auto flex gap-2 pt-4">
             {a.verification_status !== "approved" && (
-              <button
-                onClick={() => decide(a.provider_id, "approved")}
-                className="rounded-lg bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700"
-              >
+              <button onClick={() => decide(a.provider_id, "approved")} className={button("primary", "sm")}>
                 Approve
               </button>
             )}
             {a.verification_status !== "rejected" && (
-              <button
-                onClick={() => decide(a.provider_id, "rejected")}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
-              >
-                {a.verification_status === "approved" ? "Revoke" : "Reject"}
+              <button onClick={() => decide(a.provider_id, "rejected")} className={button("danger", "sm")}>
+                {a.verification_status === "approved" ? "Remove from directory" : "Reject"}
               </button>
             )}
           </div>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-/* ---------- Service requests ---------- */
-function RequestRow({ r, onSaved }) {
-  const [status, setStatus] = useState(r.current_status);
-  const [remarks, setRemarks] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function save() {
-    setBusy(true);
-    try {
-      await adminApi(`/admin/requests/${r.support_id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ status, remarks: remarks || undefined }),
-      });
-      setRemarks("");
-      onSaved();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link
-            to={`/track/${r.tracking_id}`}
-            className="font-mono font-bold text-amber-600 hover:underline"
-          >
-            {r.tracking_id}
-          </Link>
-          <p className="font-extrabold">
-            {r.service_name} · {r.business_name}
-          </p>
-          <p className="text-sm text-ink/60">
-            {r.customer_name} · {r.customer_phone}
-          </p>
-        </div>
-        <StatusBadge status={r.current_status} />
-      </div>
-      <p className="mt-2 text-sm text-ink/70">{r.problem_description}</p>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-        >
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s.replaceAll("_", " ")}
-            </option>
-          ))}
-        </select>
-        <input
-          value={remarks}
-          onChange={(e) => setRemarks(e.target.value)}
-          placeholder="Remarks (optional)"
-          className="min-w-48 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
-        />
-        <button
-          onClick={save}
-          disabled={busy || status === r.current_status}
-          className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold hover:bg-amber-500 disabled:opacity-50"
-        >
-          {busy ? "Saving..." : "Update"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function RequestsTab() {
-  const [rows, setRows] = useState(null);
-  const [error, setError] = useState("");
-
-  const load = useCallback(() => {
-    adminApi("/admin/requests")
-      .then(setRows)
-      .catch(() => setError("Could not load requests."));
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  if (error) return <p className="text-red-600">{error}</p>;
-  if (!rows) return <p className="text-ink/50">Loading...</p>;
-  if (rows.length === 0)
-    return <p className="text-ink/50">No service requests yet.</p>;
-
-  return (
-    <div className="space-y-4">
-      {rows.map((r) => (
-        <RequestRow key={r.support_id} r={r} onSaved={load} />
-      ))}
-    </div>
-  );
-}
-
-/* ---------- Contact messages ---------- */
 function MessagesTab() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
@@ -261,113 +133,101 @@ function MessagesTab() {
   useEffect(() => {
     adminApi("/admin/messages")
       .then(setRows)
-      .catch(() => setError("Could not load messages."));
+      .catch(() => setError("Messages could not be loaded."));
   }, []);
 
-  if (error) return <p className="text-red-600">{error}</p>;
-  if (!rows) return <p className="text-ink/50">Loading...</p>;
-  if (rows.length === 0) return <p className="text-ink/50">No messages yet.</p>;
+  if (error) return <p role="alert" className="text-sm text-red-700">{error}</p>;
+  if (!rows) return <p className="text-sm text-ink/50">Loading…</p>;
+  if (rows.length === 0) return <p className="text-sm text-ink/60">No messages yet.</p>;
 
   return (
-    <div className="space-y-4">
+    <ul className="overflow-hidden rounded-3xl border border-ink/5 bg-white shadow-card">
       {rows.map((m) => (
-        <div
-          key={m.message_id}
-          className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm"
-        >
+        <li key={m.message_id} className="border-b border-line p-5 last:border-0">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-extrabold">{m.subject || "(no subject)"}</h3>
-            <span className="text-xs text-ink/40">
-              {new Date(m.created_at).toLocaleString()}
-            </span>
+            <h3 className="font-semibold">{m.subject || "No subject"}</h3>
+            <time className="text-xs text-ink/45" dateTime={m.created_at}>{formatDateTime(m.created_at)}</time>
           </div>
           <p className="text-sm text-ink/60">
-            {m.name} ·{" "}
-            <a
-              href={`mailto:${m.email}`}
-              className="text-amber-600 hover:underline"
-            >
-              {m.email}
-            </a>
+            {m.name}, <a href={`mailto:${m.email}`} className="underline hover:text-ink">{m.email}</a>
           </p>
-          <p className="mt-2 whitespace-pre-wrap text-sm text-ink/80">
-            {m.message}
-          </p>
-        </div>
+          <p className="mt-2 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-ink/80">{m.message}</p>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-/* ---------- Page ---------- */
 const tabs = [
-  { id: "applications", label: "Provider applications" },
-  { id: "requests", label: "Service requests" },
-  { id: "messages", label: "Messages" },
+  { id: "inquiries", label: "Inquiries", title: "Repair inquiries", text: "Move each inquiry through its statuses. Every change is saved to its service history and shown to the customer." },
+  { id: "reports", label: "Reports", title: "Service demand and pricing", text: "Totals, popular categories, shop demand, average prices and monthly demand." },
+  { id: "applications", label: "Shop applications", title: "Shop applications", text: "Approve shops to list them in the directory." },
+  { id: "messages", label: "Messages", title: "Contact messages", text: "Messages sent from the contact page." },
 ];
 
 export default function Admin() {
-  const [checking, setChecking] = useState(true);
+  const hasStoredCode = Boolean(adminSession.get());
+  const [checking, setChecking] = useState(hasStoredCode);
   const [unlocked, setUnlocked] = useState(false);
-  const [tab, setTab] = useState("applications");
+  const [tab, setTab] = useState("inquiries");
 
-  // re-check a code that is already stored in this browser tab
   useEffect(() => {
-    if (!adminSession.get()) {
-      setChecking(false);
-      return;
-    }
+    if (!hasStoredCode) return;
     adminApi("/admin/verify", { method: "POST" })
       .then(() => setUnlocked(true))
       .catch(() => adminSession.clear())
       .finally(() => setChecking(false));
-  }, []);
+  }, [hasStoredCode]);
 
-  if (checking)
-    return <p className="p-10 text-center text-ink/50">Loading...</p>;
+  if (checking) return <p className="p-10 text-center text-sm text-ink/50">Loading…</p>;
   if (!unlocked) return <CodeGate onUnlock={() => setUnlocked(true)} />;
 
+  const current = tabs.find((t) => t.id === tab);
+
   return (
-    <div className="min-h-screen bg-amber-50 text-ink">
-      <header className="border-b border-amber-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+    <div className="min-h-screen bg-paper text-ink">
+      <header className="relative overflow-hidden bg-hive text-white">
+        <div className="comb-mask [--comb:rgb(255_176_0/0.06)]" aria-hidden="true" />
+        <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="FixBee" className="h-10 w-auto rounded-lg" />
-            <span className="rounded-full bg-ink px-3 py-1 text-xs font-bold text-white">
-              ADMIN
-            </span>
+            <Link to="/" aria-label="FixBee website"><Brand dark /></Link>
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-400">Management</span>
           </div>
           <button
             onClick={() => {
               adminSession.clear();
               setUnlocked(false);
             }}
-            className="rounded-lg border border-ink/20 px-4 py-2 text-sm font-bold hover:bg-amber-100"
+            className={button("dark", "sm")}
           >
+            <FiLock size={14} aria-hidden="true" />
             Lock
           </button>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <div className="mb-6 flex flex-wrap gap-2">
+        <nav className="relative mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 pb-4 sm:px-6" aria-label="Dashboard sections">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded-full px-5 py-2 text-sm font-bold transition ${
-                tab === t.id
-                  ? "bg-amber-400"
-                  : "bg-white text-ink/70 hover:bg-amber-100"
+              aria-current={tab === t.id ? "page" : undefined}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${
+                tab === t.id ? "bg-amber-400 text-ink" : "text-white/65 hover:bg-white/10 hover:text-white"
               }`}
             >
               {t.label}
             </button>
           ))}
-        </div>
+        </nav>
+      </header>
 
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold">{current.title}</h1>
+          <p className="mt-1 text-ink/60">{current.text}</p>
+        </div>
+        {tab === "inquiries" && <InquiriesTab />}
+        {tab === "reports" && <ReportsTab />}
         {tab === "applications" && <ApplicationsTab />}
-        {tab === "requests" && <RequestsTab />}
         {tab === "messages" && <MessagesTab />}
       </main>
     </div>
