@@ -19,7 +19,7 @@ Technology: TailwindCSS, ReactJS, Express, MySQL
 
 7. Track Repair Inquiry Using Reference Number – Allow customers to check their inquiry status using their reference number and phone number.
 
-8. Manage Repair Status and Service History – Provide a management dashboard to view inquiries, update repair statuses (Pending, Accepted, In Progress, Completed, Rejected) and maintain status history.
+8. Manage Repair Status – Provide a management dashboard to view inquiries, update repair statuses (Pending, Accepted, In Progress, Completed, Rejected) and maintain.
 
 9. Generate Service Demand and Pricing Reports – Generate reports showing total inquiries, popular repair categories, provider demand, average service prices and monthly service demand.
 
