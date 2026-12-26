@@ -9,7 +9,7 @@ Technology: HTML, CSS, TailwindCSS, ReactJS, Node JS, Express, MySQL
 
 2. Categorize Repair Services – Organize repair services into categories such as Electronics, Home Appliances, Bicycle, Furniture and General Maintenance.
 
-3. Search Providers by Area – Allow customers to find repair service providers based on their city, area or location.
+3. Search Providers by Area – Allow customers to find repair service providers based on their city, area or location. The homepage also has the area search box.
 
 4. Filter Providers by Service Type and Price – Filter providers based on repair category, specific service and estimated price range.
 
