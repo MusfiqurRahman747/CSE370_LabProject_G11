@@ -22,7 +22,10 @@ const groups = [
   },
   {
     title: "Repair shops",
-    links: [{ to: "/become-provider", label: "List your shop" }],
+    links: [
+      { to: "/become-provider", label: "List your shop" },
+      { to: "/provider", label: "Shop dashboard" },
+    ],
   },
 ];
 

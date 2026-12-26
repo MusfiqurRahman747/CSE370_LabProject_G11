@@ -31,7 +31,7 @@ try {
     throw new Error("A fixbee database with tables already exists on this server. Nothing was changed.");
   }
 
-  for (const file of ["setup.sql", "migration_ui.sql", "migration_features.sql", "sample_inquiries.sql"]) {
+  for (const file of ["setup.sql", "migration_ui.sql", "migration_features.sql", "migration_reviews.sql", "sample_inquiries.sql"]) {
     await db.query(await readFile(new URL(`../sql/${file}`, import.meta.url), "utf8"));
     console.log(`Ran ${file}`);
   }

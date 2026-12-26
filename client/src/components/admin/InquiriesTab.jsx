@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { FiChevronDown, FiChevronRight, FiSearch } from "react-icons/fi";
 import StatusBadge from "../StatusBadge";
-import { adminApi } from "../../lib/api";
 import { NEXT_STATUS, STATUSES, button, formatDateTime, formatPrice, inputClass, statusLabel } from "../../lib/ui";
 
 const ACTION_LABEL = {
@@ -11,19 +10,19 @@ const ACTION_LABEL = {
   rejected: "Reject",
 };
 
-function History({ supportId, version }) {
+function History({ supportId, version, request, base }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    adminApi(`/admin/requests/${supportId}/history`)
+    request(`${base}/requests/${supportId}/history`)
       .then((r) => active && setRows(r))
       .catch(() => active && setError("History could not be loaded."));
     return () => {
       active = false;
     };
-  }, [supportId, version]);
+  }, [supportId, version, request, base]);
 
   if (error) return <p className="text-sm text-red-700">{error}</p>;
   if (!rows) return <p className="text-sm text-ink/50">Loading history…</p>;
@@ -46,7 +45,7 @@ function History({ supportId, version }) {
   );
 }
 
-function UpdateStatus({ inquiry, onSaved }) {
+function UpdateStatus({ inquiry, onSaved, request, base }) {
   const next = NEXT_STATUS[inquiry.current_status] ?? [];
   const [choice, setChoice] = useState(next[0] ?? "");
   const [remarks, setRemarks] = useState("");
@@ -66,7 +65,7 @@ function UpdateStatus({ inquiry, onSaved }) {
     setBusy(true);
     setError("");
     try {
-      await adminApi(`/admin/requests/${inquiry.support_id}/status`, {
+      await request(`${base}/requests/${inquiry.support_id}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status: choice, remarks: remarks.trim() || undefined }),
       });
@@ -123,7 +122,7 @@ function UpdateStatus({ inquiry, onSaved }) {
   );
 }
 
-function InquiryRow({ r, open, onToggle, onSaved }) {
+function InquiryRow({ r, open, onToggle, onSaved, request, base, showShop }) {
   const [version, setVersion] = useState(0);
   return (
     <li className="border-b border-line last:border-0">
@@ -138,7 +137,7 @@ function InquiryRow({ r, open, onToggle, onSaved }) {
           <span className="block font-mono text-sm font-semibold">{r.tracking_id}</span>
           <span className="mt-1 block min-w-0 md:mt-0">
             <span className="block truncate text-sm font-medium">{r.service_name}</span>
-            <span className="block truncate text-sm text-ink/55">{r.business_name}</span>
+            <span className="block truncate text-sm text-ink/55">{showShop ? r.business_name : r.category}</span>
           </span>
           <span className="mt-1 block min-w-0 md:mt-0">
             <span className="block truncate text-sm">{r.customer_name}</span>
@@ -166,6 +165,8 @@ function InquiryRow({ r, open, onToggle, onSaved }) {
             <UpdateStatus
               key={r.current_status}
               inquiry={r}
+              request={request}
+              base={base}
               onSaved={() => {
                 setVersion((v) => v + 1);
                 onSaved();
@@ -174,7 +175,7 @@ function InquiryRow({ r, open, onToggle, onSaved }) {
           </div>
           <div>
             <h3 className="mb-3 text-sm font-semibold">Service history</h3>
-            <History supportId={r.support_id} version={`${version}-${r.update_count}`} />
+            <History supportId={r.support_id} version={`${version}-${r.update_count}`} request={request} base={base} />
           </div>
         </div>
       )}
@@ -182,7 +183,7 @@ function InquiryRow({ r, open, onToggle, onSaved }) {
   );
 }
 
-export default function InquiriesTab() {
+export default function InquiriesTab({ request, base, showShop = true }) {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -202,7 +203,7 @@ export default function InquiriesTab() {
     const params = new URLSearchParams();
     if (status) params.set("status", status);
     if (query) params.set("q", query);
-    adminApi(`/admin/requests${params.size ? `?${params}` : ""}`)
+    request(`${base}/requests${params.size ? `?${params}` : ""}`)
       .then((d) => {
         if (!active) return;
         setError("");
@@ -212,7 +213,7 @@ export default function InquiriesTab() {
     return () => {
       active = false;
     };
-  }, [status, query, reloadKey]);
+  }, [status, query, reloadKey, request, base]);
 
   const counts = data?.counts ?? {};
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -245,7 +246,7 @@ export default function InquiriesTab() {
         <label className="relative lg:w-72">
           <span className="sr-only">Search inquiries</span>
           <FiSearch size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink/40" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Reference, customer, phone, shop" className={`${inputClass} pl-9`} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={showShop ? "Reference, customer, phone, shop" : "Reference, customer, phone"} className={`${inputClass} pl-9`} />
         </label>
       </div>
 
@@ -253,7 +254,7 @@ export default function InquiriesTab() {
         <div className="hidden grid-cols-[auto_150px_1.3fr_1fr_120px_150px] gap-4 border-b border-line bg-paper/60 px-4 py-2.5 text-xs font-medium text-ink/55 md:grid">
           <span className="w-4" />
           <span>Reference</span>
-          <span>Service and shop</span>
+          <span>{showShop ? "Service and shop" : "Service"}</span>
           <span>Customer</span>
           <span>Status</span>
           <span>Last updated</span>
@@ -271,6 +272,9 @@ export default function InquiriesTab() {
               <InquiryRow
                 key={r.support_id}
                 r={r}
+                request={request}
+                base={base}
+                showShop={showShop}
                 open={openId === r.support_id}
                 onToggle={() => setOpenId((id) => (id === r.support_id ? null : r.support_id))}
                 onSaved={() => setReloadKey((k) => k + 1)}

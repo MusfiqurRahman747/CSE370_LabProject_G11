@@ -225,7 +225,7 @@ export default function Admin() {
           <h1 className="text-3xl font-bold">{current.title}</h1>
           <p className="mt-1 text-ink/60">{current.text}</p>
         </div>
-        {tab === "inquiries" && <InquiriesTab />}
+        {tab === "inquiries" && <InquiriesTab request={adminApi} base="/admin" />}
         {tab === "reports" && <ReportsTab />}
         {tab === "applications" && <ApplicationsTab />}
         {tab === "messages" && <MessagesTab />}

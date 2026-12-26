@@ -1,4 +1,5 @@
 import { pool } from "../db.js";
+import { phoneDigits, samePhone } from "./support.js";
 
 function offerConditions(f = {}) {
   const sql = [];
@@ -90,6 +91,19 @@ export async function listApprovedProviders(f = {}) {
     avg_rating: p.avg_rating === null ? null : Number(p.avg_rating),
     offers: offers.get(p.provider_id) ?? [],
   }));
+}
+
+export async function findProviderLogin(shopName, phone) {
+  const [rows] = await pool.execute(
+    `SELECT p.user_id AS provider_id, p.business_name, p.verification_status
+       FROM providers p
+       JOIN users u ON u.user_id = p.user_id
+      WHERE p.business_name = ? AND ${samePhone("u.phone")}
+      ORDER BY p.verification_status = 'approved' DESC, p.user_id
+      LIMIT 1`,
+    [shopName, phoneDigits(phone)]
+  );
+  return rows[0] ?? null;
 }
 
 export async function listAreas() {

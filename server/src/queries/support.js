@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { pool } from "../db.js";
 
+export const samePhone = (column) =>
+  `RIGHT(REGEXP_REPLACE(${column}, '[^0-9]', ''), 10) = RIGHT(?, 10)`;
+export const phoneDigits = (phone) => String(phone).replace(/\D/g, "");
+
 export async function createSupportRequest(d) {
   const conn = await pool.getConnection();
   let transactionStarted = false;
@@ -98,7 +102,6 @@ async function newReference(conn) {
 }
 
 export async function getByTracking(trackingId, phone) {
-  const digits = String(phone).replace(/\D/g, "");
   const [rows] = await pool.execute(
     `SELECT cs.support_id, cs.tracking_id, cs.current_status, cs.support_type,
             cs.problem_description, cs.created_at, cs.pickup_mode, cs.delivery_mode,
@@ -112,8 +115,8 @@ export async function getByTracking(trackingId, phone) {
        JOIN users pu      ON pu.user_id = p.user_id
        LEFT JOIN offers o ON o.provider_id = cs.provider_id AND o.service_id = cs.service_id
       WHERE cs.tracking_id = ?
-        AND RIGHT(REGEXP_REPLACE(u.phone, '[^0-9]', ''), 10) = RIGHT(?, 10)`,
-    [trackingId, digits]
+        AND ${samePhone("u.phone")}`,
+    [trackingId, phoneDigits(phone)]
   );
   if (!rows[0]) return null;
 
@@ -124,7 +127,11 @@ export async function getByTracking(trackingId, phone) {
       ORDER BY seq_no`,
     [rows[0].support_id]
   );
-  return { ...rows[0], history };
+  const [reviews] = await pool.execute(
+    "SELECT rating, feedback, created_at FROM reviews WHERE support_id = ?",
+    [rows[0].support_id]
+  );
+  return { ...rows[0], history, review: reviews[0] ?? null };
 }
 
 export const NEXT_STATUS = {
@@ -135,15 +142,16 @@ export const NEXT_STATUS = {
   rejected: [],
 };
 
-export async function changeStatus(supportId, status, remarks) {
+export async function changeStatus(supportId, status, remarks, providerId) {
   const conn = await pool.getConnection();
   let transactionStarted = false;
   try {
     await conn.beginTransaction();
     transactionStarted = true;
     const [rows] = await conn.execute(
-      "SELECT current_status FROM customer_support WHERE support_id = ? FOR UPDATE",
-      [supportId]
+      `SELECT current_status FROM customer_support
+        WHERE support_id = ? ${providerId ? "AND provider_id = ?" : ""} FOR UPDATE`,
+      providerId ? [supportId, providerId] : [supportId]
     );
     if (!rows[0]) {
       const error = new Error("Repair request not found");

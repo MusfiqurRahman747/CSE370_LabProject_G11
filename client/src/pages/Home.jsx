@@ -119,7 +119,7 @@ export default function Home() {
                 value={area}
                 onChange={(e) => setArea(e.target.value)}
                 placeholder="e.g. Mirpur or Chattogram"
-                className="mt-0.5 w-full bg-transparent text-[15px] outline-none placeholder:text-ink/40"
+                className="mt-0.5 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink/40"
               />
             </label>
             <button type="submit" className={`${button("honey", "lg")} h-auto min-h-13 px-8`}>

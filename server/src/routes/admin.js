@@ -36,11 +36,21 @@ router.patch("/applications/:id", async (req, res) => {
 
 const STATUS = z.enum(["pending", "accepted", "in_progress", "completed", "rejected"]);
 
-const requestFilters = z.object({
+export const requestFilters = z.object({
   status: STATUS.optional(),
   provider_id: z.coerce.number().int().positive().optional(),
   q: z.string().trim().max(100).optional().transform((v) => v || undefined),
 });
+
+export const statusUpdate = z
+  .object({
+    status: STATUS,
+    remarks: z.string().trim().max(255).optional(),
+  })
+  .refine((d) => d.status !== "rejected" || d.remarks, {
+    message: "Give the customer a reason for rejecting",
+    path: ["remarks"],
+  });
 
 router.get("/requests", async (req, res) => {
   const parsed = requestFilters.safeParse(req.query);
@@ -59,16 +69,7 @@ router.get("/reports", async (_req, res) => {
 });
 
 router.patch("/requests/:id/status", async (req, res) => {
-  const parsed = z
-    .object({
-      status: STATUS,
-      remarks: z.string().trim().max(255).optional(),
-    })
-    .refine((d) => d.status !== "rejected" || d.remarks, {
-      message: "Give the customer a reason for rejecting",
-      path: ["remarks"],
-    })
-    .safeParse(req.body);
+  const parsed = statusUpdate.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Invalid update", errors: parsed.error.flatten().fieldErrors });
   }

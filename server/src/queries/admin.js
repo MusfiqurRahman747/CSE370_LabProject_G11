@@ -73,13 +73,14 @@ export async function listAllRequests(f = {}) {
   };
 }
 
-export async function getRequestHistory(supportId) {
+export async function getRequestHistory(supportId, providerId) {
   const [rows] = await pool.execute(
-    `SELECT seq_no, old_status, new_status, remarks, changed_at
-       FROM status_history
-      WHERE support_id = ?
-      ORDER BY seq_no DESC`,
-    [supportId],
+    `SELECT h.seq_no, h.old_status, h.new_status, h.remarks, h.changed_at
+       FROM status_history h
+       JOIN customer_support cs ON cs.support_id = h.support_id
+      WHERE h.support_id = ? ${providerId ? "AND cs.provider_id = ?" : ""}
+      ORDER BY h.seq_no DESC`,
+    providerId ? [supportId, providerId] : [supportId],
   );
   return rows;
 }

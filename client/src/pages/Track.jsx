@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { FiCheck, FiCheckCircle, FiClock, FiPhone, FiSearch, FiThumbsUp, FiTool, FiXCircle } from "react-icons/fi";
+import Stars from "../components/Stars";
 import StatusBadge from "../components/StatusBadge";
 import { api } from "../lib/api";
 import { Field, HexIcon, Notice } from "../components/ui";
@@ -76,7 +77,104 @@ function Detail({ label, children }) {
   );
 }
 
-function Result({ r }) {
+function ReviewForm({ inquiry, phone, onSaved }) {
+  const [rating, setRating] = useState(0);
+  const [feedback, setFeedback] = useState("");
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setErrors({});
+    setError("");
+    setBusy(true);
+    try {
+      await api("/reviews", {
+        method: "POST",
+        body: JSON.stringify({
+          tracking_id: inquiry.tracking_id,
+          phone,
+          rating: rating || undefined,
+          feedback: feedback.trim(),
+        }),
+      });
+      onSaved({ rating, feedback: feedback.trim() });
+    } catch (err) {
+      if (err.details) setErrors(err.details);
+      else setError(err.status && err.status < 500 ? err.message : "Your review could not be sent. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-4">
+      <div>
+        <h3 className="text-lg font-bold">How was the repair?</h3>
+        <p className="mt-1 text-sm text-ink/60">Your name and review will be shown on the reviews page.</p>
+      </div>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium">Rating</legend>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((stars) => (
+            <label
+              key={stars}
+              className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-3xl leading-none hover:bg-amber-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink ${
+                stars <= rating ? "text-amber-400" : "text-gray-300"
+              }`}
+            >
+              <input
+                type="radio"
+                name="rating"
+                value={stars}
+                checked={rating === stars}
+                onChange={() => {
+                  setRating(stars);
+                  setErrors((current) => ({ ...current, rating: undefined }));
+                }}
+                className="sr-only"
+              />
+              <span aria-hidden="true">★</span>
+              <span className="sr-only">{stars} {stars === 1 ? "star" : "stars"}</span>
+            </label>
+          ))}
+        </div>
+        {errors.rating && <p className="mt-1.5 text-sm text-red-700">{errors.rating[0]}</p>}
+      </fieldset>
+      <Field label="Your review" error={errors.feedback}>
+        <textarea
+          rows={3}
+          maxLength={1000}
+          value={feedback}
+          onChange={(e) => {
+            setFeedback(e.target.value);
+            setErrors((current) => ({ ...current, feedback: undefined }));
+          }}
+          placeholder="How did the repair go, and how was the shop?"
+          className={inputClass}
+        />
+      </Field>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <button type="submit" disabled={busy} className={button("honey", "md")}>
+        {busy ? "Sending…" : "Send review"}
+      </button>
+    </form>
+  );
+}
+
+function SavedReview({ review }) {
+  return (
+    <div>
+      <h3 className="text-lg font-bold">Your review</h3>
+      <Stars value={review.rating} className="mt-2 block text-xl" />
+      <p className="mt-2 leading-7 text-ink/80">“{review.feedback}”</p>
+      <Link to="/testimonials" className={`${textLink} mt-3 inline-block text-sm`}>See all reviews</Link>
+    </div>
+  );
+}
+
+function Result({ r, phone, onReviewed }) {
   return (
     <section className="rounded-3xl border border-ink/5 bg-white shadow-card" aria-live="polite">
       <div className="border-b border-line p-5 sm:p-6">
@@ -90,6 +188,12 @@ function Result({ r }) {
         </div>
         <div className="mt-8"><Progress status={r.current_status} /></div>
       </div>
+
+      {r.current_status === "completed" && (
+        <div className="border-b border-line p-5 sm:p-6">
+          {r.review ? <SavedReview review={r.review} /> : <ReviewForm inquiry={r} phone={phone} onSaved={onReviewed} />}
+        </div>
+      )}
 
       <dl className="grid gap-5 border-b border-line p-5 sm:grid-cols-3 sm:p-6">
         <Detail label="Estimated price"><span className="font-display text-xl tabular-nums">{formatPrice(r.price)}</span></Detail>
@@ -160,12 +264,11 @@ function TrackLookup({ initialReference }) {
     setLoading(true);
     setResult(null);
     try {
-      setResult(
-        await api("/support/track", {
-          method: "POST",
-          body: JSON.stringify({ tracking_id: reference.trim(), phone: phone.trim() }),
-        }),
-      );
+      const inquiry = await api("/support/track", {
+        method: "POST",
+        body: JSON.stringify({ tracking_id: reference.trim(), phone: phone.trim() }),
+      });
+      setResult({ inquiry, phone: phone.trim() });
     } catch (err) {
       if (err.details) setErrors(err.details);
       else if (err.status === 404) setError("No inquiry matches this reference and phone number. Check both and try again.");
@@ -221,7 +324,15 @@ function TrackLookup({ initialReference }) {
         </div>
       )}
 
-      {result && <div className="mt-8"><Result r={result} /></div>}
+      {result && (
+        <div className="mt-8">
+          <Result
+            r={result.inquiry}
+            phone={result.phone}
+            onReviewed={(review) => setResult((current) => ({ ...current, inquiry: { ...current.inquiry, review } }))}
+          />
+        </div>
+      )}
 
       {!result && (
         <>

@@ -6,6 +6,14 @@ export const adminSession = {
   clear: () => sessionStorage.removeItem(ADMIN_STORAGE_KEY),
 };
 
+const PROVIDER_STORAGE_KEY = "fixbee_shop_login";
+
+export const providerSession = {
+  get: () => JSON.parse(sessionStorage.getItem(PROVIDER_STORAGE_KEY) ?? "null"),
+  set: (login) => sessionStorage.setItem(PROVIDER_STORAGE_KEY, JSON.stringify(login)),
+  clear: () => sessionStorage.removeItem(PROVIDER_STORAGE_KEY),
+};
+
 export async function api(path, options = {}) {
   const { headers, ...rest } = options;
   const res = await fetch(`/api${path}`, {
@@ -27,5 +35,14 @@ export function adminApi(path, options = {}) {
   return api(path, {
     ...options,
     headers: { "x-admin-code": adminSession.get(), ...options.headers },
+  });
+}
+
+export function providerApi(path, options = {}) {
+  const { name = "", phone = "" } = providerSession.get() ?? {};
+  return api(path, {
+    ...options,
+    // Encoded because headers only allow Latin characters and shop names can be in Bangla.
+    headers: { "x-shop-name": encodeURIComponent(name), "x-shop-phone": encodeURIComponent(phone), ...options.headers },
   });
 }

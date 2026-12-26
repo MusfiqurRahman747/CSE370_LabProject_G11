@@ -40,7 +40,7 @@ const trackLimit = rateLimit({
   message: { error: "Too many attempts. Try again in 15 minutes." },
 });
 
-const trackSchema = z.object({
+export const trackSchema = z.object({
   tracking_id: z.string().trim().toUpperCase().min(4).max(30),
   phone,
 });

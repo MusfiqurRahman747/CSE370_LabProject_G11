@@ -11,6 +11,7 @@ import Contact from "./pages/Contact";
 import RequestForm from "./pages/RequestForm";
 import Track from "./pages/Track";
 import Admin from "./pages/Admin";
+import Provider from "./pages/Provider";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
       </Route>
 
       <Route path="/admin" element={<Admin />} />
+      <Route path="/provider" element={<Provider />} />
     </Routes>
   );
 }
